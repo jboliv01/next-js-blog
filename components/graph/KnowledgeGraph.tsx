@@ -89,7 +89,7 @@ const ROUTES: Route[] = [
   {
     id: 'career',
     label: 'My Career',
-    stops: ['kfc', 'power-bi', 'yum-brands', 'ci-cd', 'churchill-downs', 'dbt'],
+    stops: ['kfc', 'power-bi', 'yum-brands', 'ci-cd', 'dbt', 'churchill-downs'],
     blurb: 'From restaurant dashboards to owning releases for a 3,800+ model warehouse.',
     detail: EXPERIENCE_DETAIL,
     notes: {
@@ -97,8 +97,12 @@ const ROUTES: Route[] = [
       'power-bi': 'Carried from KFC to Yum!.',
       'yum-brands': 'Built cloud cost reporting for $1M+ in annual spend.',
       'ci-cd': 'Brought Git and CI/CD to BI work.',
-      'churchill-downs': '95 production deployments in 2026.',
-      dbt: 'Releases for 3,800+ models.',
+      dbt: 'Releases for 3,800+ models, through dbt Cloud jobs.',
+      'churchill-downs': 'Where I own them now: 95 production deployments in 2026.',
+    },
+    rels: {
+      dbt: 'shipped with',
+      'churchill-downs': 'used at',
     },
   },
   {
@@ -461,7 +465,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     const h = c?.height || size.h
     let top = 36
     let right = w
-    let bottom = h
+    // In the stacked layout the zoom hint sits along the bottom edge.
+    let bottom = h - 24
     if (c) {
       const over = (el: HTMLElement | null) => {
         const r = el?.getBoundingClientRect()
@@ -631,6 +636,15 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     if (fittedRef.current) fit(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visibleIds])
+  // When the window resizes (or the layout switches between stacked and wide), frame again
+  // whatever is showing: the tour, the spotlight, the selection, or the whole map.
+  const reframeRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    if (!settled || !fittedRef.current) return
+    const t = setTimeout(() => reframeRef.current(), 150)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size.w, size.h])
 
   const zoomBy = (k: number) => {
     const svg = svgRef.current
@@ -727,6 +741,12 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     () => (isSpotlight(stops) ? spotlightOf(adjacency, stops!) : null),
     [stops, adjacency]
   )
+  reframeRef.current = () => {
+    if (path) fit(true, path)
+    else if (spot) fit(true, [...spot.lit])
+    else if (selectedId) centerOn(selectedId)
+    else fit(true)
+  }
   useEffect(() => {
     if ((!path && !spot) || routeDrawn || !settled) return
     const t = setTimeout(() => setRouteDrawn(true), 60)
@@ -1069,7 +1089,9 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
             ? 3
             : spot?.lit.has(n.id) || neighborIds?.has(n.id)
               ? 2
-              : transform.k > 1.6 || (n.weight >= 5 && n.type !== 'post')
+              : // Faded background nodes get no label while a tour or spotlight is showing,
+                // so stray names don't drift under the intro and the panel.
+                !pathSet && !spot && (transform.k > 1.6 || (n.weight >= 5 && n.type !== 'post'))
                 ? 1
                 : 0
         return { n, prio }
@@ -1108,7 +1130,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
         {intro && (
           <div
             ref={introRef}
-            className="relative z-10 order-1 xl:order-none xl:col-start-1 xl:row-start-1 [&_a]:pointer-events-auto"
+            className="relative z-10 order-1 xl:pointer-events-auto xl:order-none xl:col-start-1 xl:row-start-1"
           >
             {/* A soft patch of the canvas color, so the text stays readable over the map */}
             <div
@@ -1119,39 +1141,13 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
           </div>
         )}
 
-        {/* Curated routes; on wide screens one bar along the bottom, with the map controls at
-            its other end. Clicking the active route returns to the whole map. */}
+        {/* Map controls: on wide screens at the bottom right of the hero. (The tour buttons sit
+            at the top of the panel they control.) */}
         <div
           ref={routesRef}
-          className="relative z-10 order-2 mb-3 xl:order-none xl:col-span-2 xl:col-start-1 xl:row-start-3 xl:mb-0 xl:flex xl:items-end xl:justify-between xl:gap-4"
+          className="relative z-10 hidden xl:col-span-2 xl:col-start-1 xl:row-start-3 xl:flex xl:items-end xl:justify-end"
         >
-          <div
-            className={`flex flex-wrap items-center gap-2 xl:pointer-events-auto xl:gap-1 xl:rounded-xl xl:border xl:py-1.5 xl:pl-4 xl:pr-1.5 ${GLASS}`}
-          >
-            <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 xl:mr-2">
-              Take a tour
-            </span>
-            {ROUTES.map((r) => {
-              const on = activeRoute?.id === r.id
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  aria-pressed={on}
-                  title={on ? 'Back to the whole map' : undefined}
-                  onClick={() => (on ? showOverview() : showRoute(r.stops))}
-                  className={`pointer-events-auto rounded-md border px-2.5 py-1 text-xs font-medium transition xl:rounded-lg xl:px-3 xl:py-1.5 xl:text-[13px] ${
-                    on
-                      ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900'
-                      : 'border-gray-300 bg-white/80 text-gray-800 hover:border-gray-900 dark:border-gray-600 dark:bg-gray-950/70 dark:text-gray-100 dark:hover:border-gray-300 xl:border-transparent xl:bg-transparent xl:hover:border-transparent xl:hover:bg-gray-900/5 dark:xl:border-transparent dark:xl:bg-transparent dark:xl:hover:border-transparent dark:xl:hover:bg-white/10'
-                  }`}
-                >
-                  {r.label}
-                </button>
-              )
-            })}
-          </div>
-          <div className="pointer-events-auto relative hidden xl:block">
+          <div className="pointer-events-auto relative">
             {searchOpen && wide && searchBox('absolute bottom-full right-0 z-30 mb-2 w-80', true)}
             {controls(`flex rounded-xl ${GLASS}`, true)}
           </div>
@@ -1348,18 +1344,58 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
           )}
         </div>
 
-        {/* Side panel: a card below the canvas when stacked. On wide screens it has no card:
+        {/* Side panel, with no card at any size: below the canvas when stacked; on wide screens
             it sits on the map behind a hairline on its left, over a soft patch of the canvas
             color that keeps the text readable. */}
         <aside
           ref={panelRef}
-          className="pointer-events-auto relative z-10 order-4 mt-4 flex min-h-0 flex-col rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950 xl:order-none xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:max-h-full xl:self-start xl:rounded-none xl:border-0 xl:border-l xl:border-gray-300 xl:bg-transparent xl:pl-8 dark:xl:border-gray-700 dark:xl:bg-transparent"
+          className="pointer-events-auto relative z-10 order-4 mt-6 flex min-h-0 flex-col xl:order-none xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:max-h-full xl:self-start xl:border-l xl:border-gray-300 xl:pl-8 dark:xl:border-gray-700"
         >
           <div
             aria-hidden
             className="absolute -inset-y-6 -right-8 left-0 -z-10 hidden bg-gray-50/80 blur-2xl dark:bg-gray-900/80 xl:block"
           />
-          <div className="flex-1 overflow-y-auto p-4 text-sm xl:p-0 xl:pb-5 xl:pt-1">
+          {/* The tours, as tabs at the top of the panel they change. Clicking the active one
+              returns to the whole map. */}
+          <div className="mb-4 shrink-0 border-b border-gray-300 pb-3 dark:border-gray-700 xl:pt-1">
+            <div className="mb-2 flex items-baseline justify-between gap-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                Take a tour
+              </p>
+              {/* The opening view has no button of its own; this returns to it. */}
+              {activeRoute?.id !== DEFAULT_ROUTE.id && (
+                <button
+                  type="button"
+                  onClick={() => showRoute(DEFAULT_ROUTE.stops)}
+                  className="text-xs font-medium text-gray-500 underline-offset-2 hover:text-gray-900 hover:underline dark:text-gray-400 dark:hover:text-gray-100"
+                >
+                  ↺ Back to the start
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {ROUTES.map((r) => {
+                const on = activeRoute?.id === r.id
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    aria-pressed={on}
+                    title={on ? 'Back to the whole map' : undefined}
+                    onClick={() => (on ? showOverview() : showRoute(r.stops))}
+                    className={`rounded-md border px-2.5 py-1 text-[13px] font-medium transition ${
+                      on
+                        ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900'
+                        : 'border-gray-300 text-gray-800 hover:border-gray-900 dark:border-gray-600 dark:text-gray-100 dark:hover:border-gray-300'
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto pb-2 text-sm xl:pb-5">
             {spot && activeRoute ? (
               <SpotlightView
                 route={activeRoute}
