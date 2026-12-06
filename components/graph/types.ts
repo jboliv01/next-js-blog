@@ -126,7 +126,7 @@ export const HERO_ROOT_CLASS =
   'relative xl:left-1/2 xl:h-[calc(100svh_-_4.25rem)] xl:max-h-[920px] xl:min-h-[520px] xl:w-screen xl:-translate-x-1/2'
 // Not positioned, so the absolutely positioned canvas resolves against the root.
 export const HERO_INNER_CLASS =
-  'flex flex-col xl:pointer-events-none xl:mx-auto xl:grid xl:h-full xl:max-w-5xl xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[auto_minmax(0,1fr)_auto] xl:gap-x-8 xl:gap-y-4 xl:py-6'
+  'flex flex-col xl:pointer-events-none xl:mx-auto xl:grid xl:h-full xl:max-w-5xl xl:grid-cols-[minmax(0,1fr)_23rem] xl:grid-rows-[auto_minmax(0,1fr)_auto] xl:gap-x-8 xl:gap-y-4 xl:py-6'
 // transform-none at xl: a transform would make the canvas a stacking context and trap its
 // search box under the panel.
 export const HERO_CANVAS_CLASS =

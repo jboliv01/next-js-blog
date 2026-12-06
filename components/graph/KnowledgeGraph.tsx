@@ -88,8 +88,8 @@ const EXPERIENCE_DETAIL = { label: 'The full story is in Experience', section: '
 const ROUTES: Route[] = [
   {
     id: 'career',
-    label: 'My Career',
-    stops: ['kfc', 'power-bi', 'yum-brands', 'ci-cd', 'churchill-downs', 'dbt'],
+    label: 'Career',
+    stops: ['kfc', 'power-bi', 'yum-brands', 'ci-cd', 'dbt', 'churchill-downs'],
     blurb: 'From restaurant dashboards to owning releases for a 3,800+ model warehouse.',
     detail: EXPERIENCE_DETAIL,
     notes: {
@@ -97,26 +97,17 @@ const ROUTES: Route[] = [
       'power-bi': 'Carried from KFC to Yum!.',
       'yum-brands': 'Built cloud cost reporting for $1M+ in annual spend.',
       'ci-cd': 'Brought Git and CI/CD to BI work.',
-      'churchill-downs': '95 production deployments in 2026.',
-      dbt: 'Releases for 3,800+ models.',
+      dbt: 'Releases for 3,800+ models, through dbt Cloud jobs.',
+      'churchill-downs': 'Where I own them now: 95 production deployments in 2026.',
     },
-  },
-  {
-    id: 'interests',
-    label: 'My Interests',
-    stops: ['reading', 'video-games', 'music'],
-    spotlight: true,
-    blurb: 'What I read, play and listen to.',
-    detail: { label: 'More in Off the clock', section: 'off-the-clock' },
-    notes: {
-      reading: 'Three on the go, four finished this year.',
-      'video-games': 'Seven favorites, from Resident Evil to Final Fantasy XIV.',
-      music: 'Seven favorite artists, from alt-country to post-punk.',
+    rels: {
+      dbt: 'shipped with',
+      'churchill-downs': 'used at',
     },
   },
   {
     id: 'projects',
-    label: 'My Projects',
+    label: 'Projects',
     stops: ['yelp-pipeline', 'nyc-taxi-analytics'],
     spotlight: true,
     blurb: 'End-to-end pipelines and warehouses built outside the day job.',
@@ -128,7 +119,7 @@ const ROUTES: Route[] = [
   },
   {
     id: 'trust',
-    label: 'Data Engineering',
+    label: 'Data engineering',
     stops: ['aws', 'snowflake', 'dbt', 'datadog', 'data-quality', 'microstrategy'],
     blurb: 'From a raw feed to a report auditors rely on.',
     detail: EXPERIENCE_DETAIL,
@@ -146,6 +137,19 @@ const ROUTES: Route[] = [
       datadog: 'Freshness and completeness alerts, moved off Metaplane.',
       'data-quality': 'Parallel runs matched within 1% before cutover.',
       microstrategy: 'Executive and revenue-audit reporting.',
+    },
+  },
+  {
+    id: 'interests',
+    label: 'Interests',
+    stops: ['reading', 'video-games', 'music'],
+    spotlight: true,
+    blurb: 'What I read, play and listen to.',
+    detail: { label: 'More in Off the clock', section: 'off-the-clock' },
+    notes: {
+      reading: 'Three on the go, four finished this year.',
+      'video-games': 'Seven favorites, from Resident Evil to Final Fantasy XIV.',
+      music: 'Seven favorite artists, from alt-country to post-punk.',
     },
   },
 ]
@@ -350,7 +354,10 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   const [returnTo, setReturnTo] = useState<string[] | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   // In a spotlight, the hub whose block the visitor is hovering in the panel.
-  const [spotFocus, setSpotFocus] = useState<string | null>(null)
+  const [spotHover, setSpotFocus] = useState<string | null>(null)
+  // In a spotlight, the hub the visitor clicked in the panel: the view zooms into it.
+  const [spotPinned, setSpotPinned] = useState<string | null>(null)
+  const spotFocus = spotHover ?? spotPinned
   // A route draws itself stop by stop: its lines mount undrawn (keyed by drawId) and
   // routeDrawn flips a moment later, which runs their CSS transitions.
   const [drawId, setDrawId] = useState(0)
@@ -461,7 +468,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     const h = c?.height || size.h
     let top = 36
     let right = w
-    let bottom = h
+    // In the stacked layout the zoom hint sits along the bottom edge.
+    let bottom = h - 24
     if (c) {
       const over = (el: HTMLElement | null) => {
         const r = el?.getBoundingClientRect()
@@ -538,7 +546,37 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       })
     }
     const target = (d: SimNode) => spine.get(d.id) ?? seed[DOMAIN_OF[d.type] ?? 'craft']
-    const pull = (d: SimNode) => (spine.has(d.id) ? 0.3 : d.degree === 0 ? 0.35 : 0.04)
+    // Clusters with no link to the main graph (Music and its records, say) have nothing
+    // holding them, so repulsion pushes them far off and the view has to zoom right out to
+    // show them. Pull those firmly toward their family, like single unlinked nodes.
+    const island = new Set<string>()
+    {
+      const nbrs = new Map<string, string[]>()
+      for (const l of links) {
+        nbrs.set(l.source, [...(nbrs.get(l.source) ?? []), l.target])
+        nbrs.set(l.target, [...(nbrs.get(l.target) ?? []), l.source])
+      }
+      const seen = new Set<string>()
+      const comps: string[][] = []
+      for (const n of nodes) {
+        if (seen.has(n.id)) continue
+        const comp = [n.id]
+        seen.add(n.id)
+        for (let i = 0; i < comp.length; i++) {
+          for (const m of nbrs.get(comp[i]) ?? []) {
+            if (!seen.has(m)) {
+              seen.add(m)
+              comp.push(m)
+            }
+          }
+        }
+        comps.push(comp)
+      }
+      const largest = Math.max(...comps.map((c) => c.length))
+      for (const c of comps) if (c.length < largest) for (const id of c) island.add(id)
+    }
+    const pull = (d: SimNode) =>
+      spine.has(d.id) ? 0.3 : d.degree === 0 ? 0.35 : island.has(d.id) ? 0.15 : 0.04
     for (const n of nodes) {
       const [sx, sy] = target(n)
       n.x = sx + (Math.random() - 0.5) * 80
@@ -552,7 +590,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
         forceLink<SimNode, { source: SimNode; target: SimNode; rel: string }>(
           links.map((l) => ({ source: l.sourceNode, target: l.targetNode, rel: l.rel }))
         )
-          .distance((l) => (l.rel === 'part_of' ? 40 : 70))
+          .distance((l) => (l.rel === 'part_of' ? 52 : 70))
           .strength(0.5)
       )
       .force('charge', forceManyBody().strength(-320))
@@ -631,6 +669,15 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     if (fittedRef.current) fit(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visibleIds])
+  // When the window resizes (or the layout switches between stacked and wide), frame again
+  // whatever is showing: the tour, the spotlight, the selection, or the whole map.
+  const reframeRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    if (!settled || !fittedRef.current) return
+    const t = setTimeout(() => reframeRef.current(), 150)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size.w, size.h])
 
   const zoomBy = (k: number) => {
     const svg = svgRef.current
@@ -676,6 +723,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       setReturnTo((prev) => (id ? leaving ?? prev : null))
       setStops(null)
       setSpotFocus(null)
+      setSpotPinned(null)
       setQuery('')
       setSearchOpen(false)
       setPickingFrom(null)
@@ -696,6 +744,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       setSelectedId(spot ? null : via[0])
       setPath(p)
       setSpotFocus(null)
+      setSpotPinned(null)
       setRouteDrawn(false)
       setDrawId((d) => d + 1)
       setStops(via)
@@ -727,6 +776,19 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     () => (isSpotlight(stops) ? spotlightOf(adjacency, stops!) : null),
     [stops, adjacency]
   )
+  // Zoom into one hub of a spotlight (or back out to all of it).
+  const pinSpot = (hub: string | null) => {
+    if (!spot) return
+    setSpotPinned(hub)
+    fit(true, hub ? [hub, ...(spot.sats.get(hub) ?? [])] : [...spot.lit])
+  }
+  reframeRef.current = () => {
+    if (path) fit(true, path)
+    else if (spot && spotPinned) fit(true, [spotPinned, ...(spot.sats.get(spotPinned) ?? [])])
+    else if (spot) fit(true, [...spot.lit])
+    else if (selectedId) centerOn(selectedId)
+    else fit(true)
+  }
   useEffect(() => {
     if ((!path && !spot) || routeDrawn || !settled) return
     const t = setTimeout(() => setRouteDrawn(true), 60)
@@ -1058,7 +1120,19 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     isEmphasised(n.id) || neighborIds?.has(n.id) || spot?.lit.has(n.id) || n.label.length <= 26
       ? n.label
       : `${n.label.slice(0, 24)}…`
-  const labelSide = new Map<string, 'below' | 'above'>()
+  // Label size in graph units. Labels scale with the zoom, so when a tour or spotlight is
+  // framed far out they would shrink to a few pixels; lit and on-route labels keep a minimum
+  // size on screen instead (hubs larger).
+  const labelSize = (n: GraphNode) => {
+    const base = isSecondary(n.id) ? 10 : 11
+    const k = transform.k || 1
+    if (spot?.hubs.includes(n.id)) return Math.max(base, 13.5 / k)
+    if (spot?.lit.has(n.id)) return Math.max(base, (isSecondary(n.id) ? 10.5 : 11.5) / k)
+    if (pathSet?.has(n.id)) return Math.max(base, 11.5 / k)
+    return base
+  }
+  type Side = 'below' | 'above' | 'right' | 'left'
+  const labelSide = new Map<string, Side>()
   if (laidOut) {
     const candidates = nodes
       .filter((n) => visibleIds.has(n.id))
@@ -1069,7 +1143,9 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
             ? 3
             : spot?.lit.has(n.id) || neighborIds?.has(n.id)
               ? 2
-              : transform.k > 1.6 || (n.weight >= 5 && n.type !== 'post')
+              : // Faded background nodes get no label while a tour or spotlight is showing,
+                // so stray names don't drift under the intro and the panel.
+                !pathSet && !spot && (transform.k > 1.6 || (n.weight >= 5 && n.type !== 'post'))
                 ? 1
                 : 0
         return { n, prio }
@@ -1082,22 +1158,42 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1])
     for (const { n, prio } of candidates) {
       const r = radiusFor(n)
-      const half = (labelText(n).length * 6.1 + 4) / 2
+      const fs = labelSize(n)
+      const half = (labelText(n).length * fs * 0.56 + 4) / 2
       const below: [number, number, number, number] = [
         n.x - half,
         n.y + r + 2,
         n.x + half,
-        n.y + r + 15,
+        n.y + r + 4 + fs * 1.2,
       ]
       const above: [number, number, number, number] = [
         n.x - half,
-        n.y - r - 15,
+        n.y - r - 4 - fs * 1.2,
         n.x + half,
         n.y - r - 2,
       ]
-      const side = !hits(below) ? 'below' : !hits(above) ? 'above' : prio === 3 ? 'below' : null
-      if (!side) continue
-      placed.push(side === 'below' ? below : above)
+      const right: [number, number, number, number] = [
+        n.x + r + 3,
+        n.y - fs * 0.6,
+        n.x + r + 5 + half * 2,
+        n.y + fs * 0.6,
+      ]
+      const left: [number, number, number, number] = [
+        n.x - r - 5 - half * 2,
+        n.y - fs * 0.6,
+        n.x - r - 3,
+        n.y + fs * 0.6,
+      ]
+      const options: [Side, [number, number, number, number]][] = [
+        ['below', below],
+        ['above', above],
+        ['right', right],
+        ['left', left],
+      ]
+      const free = options.find(([, box]) => !hits(box))
+      const [side, box] = free ?? (prio === 3 ? options[0] : [null, null])
+      if (!side || !box) continue
+      placed.push(box)
       labelSide.set(n.id, side)
     }
   }
@@ -1108,7 +1204,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
         {intro && (
           <div
             ref={introRef}
-            className="relative z-10 order-1 xl:order-none xl:col-start-1 xl:row-start-1 [&_a]:pointer-events-auto"
+            className="relative z-10 order-1 xl:pointer-events-auto xl:order-none xl:col-start-1 xl:row-start-1"
           >
             {/* A soft patch of the canvas color, so the text stays readable over the map */}
             <div
@@ -1119,39 +1215,13 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
           </div>
         )}
 
-        {/* Curated routes; on wide screens one bar along the bottom, with the map controls at
-            its other end. Clicking the active route returns to the whole map. */}
+        {/* Map controls: on wide screens at the bottom right of the hero. (The tour buttons sit
+            at the top of the panel they control.) */}
         <div
           ref={routesRef}
-          className="relative z-10 order-2 mb-3 xl:order-none xl:col-span-2 xl:col-start-1 xl:row-start-3 xl:mb-0 xl:flex xl:items-end xl:justify-between xl:gap-4"
+          className="relative z-10 hidden xl:col-span-2 xl:col-start-1 xl:row-start-3 xl:flex xl:items-end xl:justify-end"
         >
-          <div
-            className={`flex flex-wrap items-center gap-2 xl:pointer-events-auto xl:gap-1 xl:rounded-xl xl:border xl:py-1.5 xl:pl-4 xl:pr-1.5 ${GLASS}`}
-          >
-            <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 xl:mr-2">
-              Take a tour
-            </span>
-            {ROUTES.map((r) => {
-              const on = activeRoute?.id === r.id
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  aria-pressed={on}
-                  title={on ? 'Back to the whole map' : undefined}
-                  onClick={() => (on ? showOverview() : showRoute(r.stops))}
-                  className={`pointer-events-auto rounded-md border px-2.5 py-1 text-xs font-medium transition xl:rounded-lg xl:px-3 xl:py-1.5 xl:text-[13px] ${
-                    on
-                      ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900'
-                      : 'border-gray-300 bg-white/80 text-gray-800 hover:border-gray-900 dark:border-gray-600 dark:bg-gray-950/70 dark:text-gray-100 dark:hover:border-gray-300 xl:border-transparent xl:bg-transparent xl:hover:border-transparent xl:hover:bg-gray-900/5 dark:xl:border-transparent dark:xl:bg-transparent dark:xl:hover:border-transparent dark:xl:hover:bg-white/10'
-                  }`}
-                >
-                  {r.label}
-                </button>
-              )
-            })}
-          </div>
-          <div className="pointer-events-auto relative hidden xl:block">
+          <div className="pointer-events-auto relative">
             {searchOpen && wide && searchBox('absolute bottom-full right-0 z-30 mb-2 w-80', true)}
             {controls(`flex rounded-xl ${GLASS}`, true)}
           </div>
@@ -1286,14 +1356,25 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                         />
                         {side && (
                           <text
-                            y={side === 'below' ? r + 12 : -(r + 5)}
-                            textAnchor="middle"
-                            className={`pointer-events-none font-medium ${
+                            x={side === 'right' ? r + 4 : side === 'left' ? -(r + 4) : 0}
+                            y={
+                              side === 'below'
+                                ? r + labelSize(n) + 1
+                                : side === 'above'
+                                  ? -(r + 5)
+                                  : labelSize(n) * 0.35
+                            }
+                            textAnchor={
+                              side === 'right' ? 'start' : side === 'left' ? 'end' : 'middle'
+                            }
+                            className={`pointer-events-none ${
+                              spot?.hubs.includes(n.id) ? 'font-bold' : 'font-medium'
+                            } ${
                               isSecondary(n.id)
-                                ? 'fill-gray-600 text-[10px] dark:fill-gray-300'
-                                : 'fill-gray-800 text-[11px] dark:fill-gray-200'
+                                ? 'fill-gray-600 dark:fill-gray-300'
+                                : 'fill-gray-800 dark:fill-gray-200'
                             }`}
-                            style={{ paintOrder: 'stroke' }}
+                            style={{ paintOrder: 'stroke', fontSize: labelSize(n) }}
                             stroke="var(--kg-halo)"
                             strokeWidth={3}
                           >
@@ -1348,25 +1429,68 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
           )}
         </div>
 
-        {/* Side panel: a card below the canvas when stacked. On wide screens it has no card:
+        {/* Side panel, with no card at any size: below the canvas when stacked; on wide screens
             it sits on the map behind a hairline on its left, over a soft patch of the canvas
             color that keeps the text readable. */}
         <aside
           ref={panelRef}
-          className="pointer-events-auto relative z-10 order-4 mt-4 flex min-h-0 flex-col rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950 xl:order-none xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:max-h-full xl:self-start xl:rounded-none xl:border-0 xl:border-l xl:border-gray-300 xl:bg-transparent xl:pl-8 dark:xl:border-gray-700 dark:xl:bg-transparent"
+          className="pointer-events-auto relative z-10 order-4 mt-6 flex min-h-0 flex-col xl:order-none xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:max-h-full xl:self-start xl:border-l xl:border-gray-300 xl:pl-6 dark:xl:border-gray-700"
         >
           <div
             aria-hidden
             className="absolute -inset-y-6 -right-8 left-0 -z-10 hidden bg-gray-50/80 blur-2xl dark:bg-gray-900/80 xl:block"
           />
-          <div className="flex-1 overflow-y-auto p-4 text-sm xl:p-0 xl:pb-5 xl:pt-1">
+          {/* The tours, as tabs at the top of the panel they change. Clicking the active one
+              returns to the whole map. */}
+          <div className="mb-5 shrink-0 xl:pt-1">
+            <div className="mb-2 flex items-baseline justify-between gap-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                Take a tour
+              </p>
+              {/* The opening view has no button of its own; this returns to it. */}
+              {activeRoute?.id !== DEFAULT_ROUTE.id && (
+                <button
+                  type="button"
+                  onClick={() => showRoute(DEFAULT_ROUTE.stops)}
+                  className="text-xs font-medium text-gray-500 underline-offset-2 hover:text-gray-900 hover:underline dark:text-gray-400 dark:hover:text-gray-100"
+                >
+                  ↺ Back to the start
+                </button>
+              )}
+            </div>
+            {/* A selector: one row of pills sized to their labels, the active tour filled */}
+            <div className="flex flex-wrap gap-1">
+              {ROUTES.map((r) => {
+                const on = activeRoute?.id === r.id
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    aria-pressed={on}
+                    title={on ? 'Back to the whole map' : undefined}
+                    onClick={() => (on ? showOverview() : showRoute(r.stops))}
+                    className={`rounded-full border px-2.5 py-1 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 ${
+                      on
+                        ? 'border-primary-500 bg-primary-500 text-on-primary'
+                        : 'border-gray-300 text-gray-800 hover:border-primary-500/40 hover:bg-primary-500/10 dark:border-gray-600 dark:text-gray-100'
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto pb-2 text-sm xl:pb-5">
             {spot && activeRoute ? (
               <SpotlightView
                 route={activeRoute}
                 spot={spot}
                 byId={byId}
                 focus={spotFocus}
+                pinned={spotPinned}
                 onFocus={setSpotFocus}
+                onPin={pinSpot}
                 onPick={(id) => selectNode(id, true)}
               />
             ) : path && selected ? (
@@ -1800,19 +1924,32 @@ function SpotlightView({
   spot,
   byId,
   focus,
+  pinned,
   onFocus,
+  onPin,
   onPick,
 }: {
   route: Route
   spot: ReturnType<typeof spotlightOf>
   byId: Map<string, GraphNode>
   focus: string | null
+  pinned: string | null
   onFocus: (hub: string | null) => void
+  onPin: (hub: string | null) => void
   onPick: (id: string) => void
 }) {
   const shared = [...spot.shared].map((id) => byId.get(id)?.label).filter(Boolean)
   return (
     <div>
+      {pinned && (
+        <button
+          type="button"
+          onClick={() => onPin(null)}
+          className="mb-1 text-xs font-medium text-primary-500 hover:underline dark:text-primary-400"
+        >
+          ← All {route.label.replace(/^My /, '').toLowerCase()}
+        </button>
+      )}
       <h2 className="text-lg font-bold leading-snug text-gray-900 dark:text-gray-100">
         {route.label}
       </h2>
@@ -1842,10 +1979,14 @@ function SpotlightView({
             >
               <button
                 type="button"
-                onClick={() => onPick(hub)}
+                onClick={() => onPin(pinned === hub ? null : hub)}
+                title={pinned === hub ? 'Show them all again' : `Zoom into ${node.label}`}
                 className="text-left font-semibold text-gray-900 underline-offset-2 hover:underline dark:text-gray-100"
               >
                 {node.label}
+                <span aria-hidden className="ml-1 text-xs font-normal text-gray-500">
+                  {pinned === hub ? '−' : '+'}
+                </span>
               </button>
               {route.notes?.[hub] && (
                 <p className="mt-0.5 text-[13px] leading-snug text-gray-600 dark:text-gray-400">

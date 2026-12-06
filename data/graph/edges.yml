@@ -86,6 +86,7 @@
 - datadog enables data-quality | Alerts on late or incomplete data
 - azure-data-factory enables orchestration
 - azure-devops enables ci-cd
+- dbt related ci-cd | Releases run through dbt Cloud deployment jobs with CI
 - data-observability related data-quality | Observability is how you notice when quality slips
 - sql enables data-quality | validation and reconciliation queries
 - sql enables data-warehousing
