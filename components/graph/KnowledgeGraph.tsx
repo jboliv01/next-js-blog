@@ -245,21 +245,33 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     }
   }, [])
 
-  // Fit once the layout has mostly settled, again when it finishes (unless the
-  // visitor has already started zooming), and when filters change.
+  // While the layout is still moving, keep the whole graph in view on every tick
+  // (until the visitor zooms themselves). Once it settles, frame what matters:
+  // the deep-linked path or node, or the default selection with its neighbours.
   const fittedRef = useRef(false)
   useEffect(() => {
-    if (!fittedRef.current && tick > 80) {
+    if (tick > 10 && !settled && !userZoomed.current) {
       fittedRef.current = true
       fit(false)
-      // Apply a deep link once there is a layout to point at.
-      if (initial.path) showPath(initial.path[0], initial.path[1])
-      else if (initial.node) centerOn(initial.node)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick, fit])
+  }, [tick])
   useEffect(() => {
-    if (settled && !userZoomed.current) fit(true)
+    if (!settled) return
+    fittedRef.current = true
+    if (initial.path) {
+      showPath(initial.path[0], initial.path[1])
+    } else if (initial.node) {
+      selectNode(initial.node, true)
+    } else if (!userZoomed.current) {
+      const focus = byId.get(DEFAULT_NODE)
+      const ids = [
+        DEFAULT_NODE,
+        ...(adjacency.get(DEFAULT_NODE) ?? []).flatMap((l) => [l.source, l.target]),
+      ]
+      if (focus) fit(true, ids)
+      else fit(true)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settled])
   useEffect(() => {
