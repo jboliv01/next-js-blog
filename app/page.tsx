@@ -10,7 +10,7 @@ import Projects from '@/components/home/Projects'
 import Writing from '@/components/home/Writing'
 import OffTheClock from '@/components/home/OffTheClock'
 
-// The whole site on one page: intro, the knowledge graph, then the detail behind it.
+// The whole site on one page: the knowledge graph with the intro, then the detail behind it.
 // Header links (data/headerNavLinks.ts) point at the section ids.
 export default function Home() {
   const graph = loadGraph()
@@ -21,15 +21,10 @@ export default function Home() {
 
   return (
     <>
-      <Intro author={author} />
-
-      <Section
-        id="graph"
-        title="How it all connects"
-        lead="My work, the tools and ideas behind it, and the rest of life, as one map. Follow a route, or click anything to explore."
-      >
-        <GraphSection graph={graph} />
-      </Section>
+      {/* The first screen: who this is, laid over the map of how it all connects. */}
+      <section id="graph" aria-label="Knowledge graph" className="pb-10">
+        <GraphSection graph={graph} intro={<Intro author={author} />} />
+      </section>
 
       <Section id="about" title="About">
         <div className="prose max-w-3xl dark:prose-invert">

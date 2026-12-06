@@ -1,16 +1,27 @@
-import { Suspense } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import Link from '@/components/Link'
 import KnowledgeGraph from './KnowledgeGraph'
-import { CANVAS_HEIGHT_CLASS, DOMAIN_OF, TYPE_LABEL, type Graph } from './types'
+import {
+  DOMAIN_OF,
+  HERO_CANVAS_CLASS,
+  HERO_INNER_CLASS,
+  HERO_ROOT_CLASS,
+  TYPE_LABEL,
+  type Graph,
+} from './types'
 
 // The interactive graph plus a plain-HTML list of the same data (keyboard and
-// screen-reader friendly, and indexable). Used by the landing page and /graph.
-export default function GraphSection({ graph }: { graph: Graph | null }) {
+// screen-reader friendly, and indexable). Used by the landing page and /graph. `intro` is
+// the landing page's name-and-title block, which the graph lays out with itself.
+export default function GraphSection({ graph, intro }: { graph: Graph | null; intro?: ReactNode }) {
   if (!graph) {
     return (
-      <p className="py-12">
-        No graph data yet. Run <code>yarn graph</code> to generate <code>public/graph.json</code>.
-      </p>
+      <>
+        {intro}
+        <p className="py-12">
+          No graph data yet. Run <code>yarn graph</code> to generate <code>public/graph.json</code>.
+        </p>
+      </>
     )
   }
 
@@ -23,15 +34,24 @@ export default function GraphSection({ graph }: { graph: Graph | null }) {
           boundary for the page to stay statically rendered. */}
       <Suspense
         fallback={
-          <div
-            className={`${CANVAS_HEIGHT_CLASS} rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900`}
-          />
+          <div className={HERO_ROOT_CLASS}>
+            <div className={HERO_INNER_CLASS}>
+              {intro && (
+                <div className="relative z-10 xl:col-start-1 xl:row-start-1 xl:max-w-xl">
+                  {intro}
+                </div>
+              )}
+              <div
+                className={`border-y border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900 ${HERO_CANVAS_CLASS}`}
+              />
+            </div>
+          </div>
         }
       >
-        <KnowledgeGraph graph={graph} />
+        <KnowledgeGraph graph={graph} intro={intro} />
       </Suspense>
 
-      <details className="mt-6 text-sm">
+      <details className="mt-4 text-sm">
         <summary className="cursor-pointer text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100">
           Browse the graph as a list
         </summary>

@@ -106,11 +106,22 @@ export type GraphFocusDetail = {
   handled?: boolean
 }
 
-// Canvas height, shared by the graph and its loading placeholder. On large screens it is
-// capped to the viewport so the whole canvas is visible when scrolled to #graph.
-export const CANVAS_HEIGHT_CLASS =
-  'h-[55vh] min-h-[360px] lg:h-[min(640px,calc(100vh_-_19rem))] lg:min-h-[420px]'
-export const PANEL_MAX_HEIGHT_CLASS = 'lg:max-h-[min(640px,calc(100vh_-_19rem))]'
+// Layout of the graph section, shared by the graph and its loading placeholder.
+//
+// Below xl it is stacked inside the site column: intro, routes, canvas (a band as wide as
+// the window), panel. From xl up it is a hero: the root breaks out of the site column to
+// the full window width and one screen's height (less the header), the canvas fills it,
+// and the intro, routes and panel are laid over it on a grid aligned with the site column.
+// The body clips horizontal overflow, because 100vw includes the scrollbar's width.
+export const HERO_ROOT_CLASS =
+  'relative xl:left-1/2 xl:h-[calc(100svh_-_4.5rem)] xl:max-h-[920px] xl:min-h-[640px] xl:w-screen xl:-translate-x-1/2'
+// Not positioned, so the absolutely positioned canvas resolves against the root.
+export const HERO_INNER_CLASS =
+  'flex flex-col xl:pointer-events-none xl:mx-auto xl:grid xl:h-full xl:max-w-5xl xl:grid-cols-[minmax(0,1fr)_24rem] xl:grid-rows-[auto_minmax(0,1fr)_auto] xl:gap-x-6 xl:gap-y-4 xl:py-6'
+// transform-none at xl: a transform would make the canvas a stacking context and trap its
+// search box under the panel.
+export const HERO_CANVAS_CLASS =
+  'relative left-1/2 h-[55vh] min-h-[360px] w-screen -translate-x-1/2 xl:absolute xl:inset-0 xl:h-auto xl:min-h-0 xl:w-auto xl:transform-none xl:border-t-0'
 
 // Domain colours as CSS variables (validated palette; see KnowledgeGraph). Put
 // PALETTE_VARS_CLASS on any ancestor to use DOMAIN_BG outside the graph, e.g. chips.

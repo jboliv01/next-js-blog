@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 import {
   forceCenter,
@@ -20,13 +20,14 @@ import { Maximize2, Minus, Plus, Search, X } from 'lucide-react'
 import Link from '@/components/Link'
 import { PROOF, showInExperience } from './experienceProof'
 import {
-  CANVAS_HEIGHT_CLASS,
+  HERO_CANVAS_CLASS,
+  HERO_INNER_CLASS,
+  HERO_ROOT_CLASS,
   DOMAIN_BG,
   DOMAIN_LABEL,
   DOMAIN_OF,
   GRAPH_FOCUS_EVENT,
   PALETTE_VARS_CLASS,
-  PANEL_MAX_HEIGHT_CLASS,
   REL_LABEL,
   TYPE_SINGULAR,
   type Domain,
@@ -46,40 +47,46 @@ const DOMAIN_COLOR: Record<Domain, string> = {
   life: 'var(--kg-life)',
 }
 
+// Shared look of everything laid over the canvas on wide screens (panel, routes bar, map
+// controls): translucent, lightly blurred, hairline border.
+const GLASS =
+  'xl:border-gray-200/80 xl:bg-white/75 xl:shadow-lg xl:shadow-gray-900/5 xl:backdrop-blur-md dark:xl:border-white/10 dark:xl:bg-gray-950/60 dark:xl:shadow-black/30'
+
 // Legend labels on phones, short enough to keep the legend to one row.
 const LEGEND_SHORT: Record<Domain, string> = { work: 'Work', craft: 'Tech', life: 'Off the clock' }
 
 const radiusFor = (n: { weight: number }) => 5 + Math.min(11, Math.sqrt(n.weight) * 2.2)
 
-// Curated routes, shown as buttons above the canvas (four at most, so the row stays
+// Curated routes, called "tours" in the interface ("Take a tour", "Tour · 6 stops"), shown
+// as buttons with the graph (four at most, so the row stays
 // scannable). Each runs through its stops in order, taking the shortest path between
 // consecutive stops, so routes follow the data; consecutive stops here are all directly
 // connected. `notes` caption a stop in the route panel for this route's story, in place of
-// the edge note. Clicking the active route returns to the whole map.
+// the edge note. Keep them to a few words: the panel is a signpost, and the detail lives in
+// Experience (routes with `detail` link down to it). Clicking the active route returns to
+// the whole map.
 type Route = {
   id: string
   label: string
   stops: string[]
   blurb: string
   notes?: Record<string, string>
+  detail?: boolean
 }
 const ROUTES: Route[] = [
   {
     id: 'career',
     label: 'KFC → Yum! → Churchill Downs',
     stops: ['kfc', 'power-bi', 'yum-brands', 'ci-cd', 'churchill-downs', 'dbt'],
-    blurb:
-      'From site reliability engineering at KFC to owning warehouse releases at Churchill Downs, by way of BI and CI/CD at Yum!.',
+    blurb: 'From site reliability at KFC to warehouse releases at Churchill Downs.',
+    detail: true,
     notes: {
-      kfc: 'Intern, then site reliability engineer: a help desk scorecard for the network operations center, and an upgrade tracked across 3,800+ restaurants.',
-      'power-bi':
-        'The thread between the two jobs: multi-source dashboards at KFC, cloud cost reporting at Yum!.',
-      'yum-brands':
-        'Data steward, then BI analyst: built a cloud cost pipeline covering $1M+ a year, then rebuilt it on Azure Data Factory.',
-      'ci-cd': 'Introduced Git, Azure DevOps CI/CD and documentation standards to BI work at Yum!.',
-      'churchill-downs':
-        'Took that release discipline to an enterprise warehouse: 95 production deployments in 2026.',
-      dbt: 'I own releases across development, UAT and production for 3,800+ dbt models in Snowflake.',
+      kfc: 'Site reliability engineer.',
+      'power-bi': 'Carried from KFC to Yum!.',
+      'yum-brands': 'Built and rebuilt cloud cost reporting.',
+      'ci-cd': 'Brought Git and CI/CD to BI work.',
+      'churchill-downs': '95 production deployments in 2026.',
+      dbt: 'Releases for 3,800+ models.',
     },
   },
   {
@@ -94,44 +101,37 @@ const ROUTES: Route[] = [
       'data-quality',
       'microstrategy',
     ],
-    blurb:
-      'What happens between a raw feed and a report that executives and revenue auditors rely on.',
+    blurb: 'From a raw feed to a report that auditors rely on.',
+    detail: true,
     notes: {
-      aws: 'Source feeds land in S3, including the daily slot machine feed I validated on its way in.',
-      snowflake: 'The enterprise warehouse behind executive reporting and revenue audits.',
-      dbt: '3,800+ models, released through development, UAT and production with CI and dbt Cloud deployment jobs.',
-      datadog:
-        'Alerts on late or incomplete data in Snowflake and dbt, with metadata syncs cut from hourly to daily to lower Snowflake costs.',
-      'data-observability':
-        'Built out from the first Metaplane rollout through the move to Datadog.',
-      'data-quality':
-        'Parallel runs matched within 1% before cutover, vendor feeds reconciled and backfilled, bad metrics traced to their source.',
-      microstrategy: 'Validated, corrected reports for executives and revenue auditors.',
+      aws: 'Source feeds land in S3.',
+      snowflake: 'The enterprise warehouse.',
+      dbt: '3,800+ models, released with CI.',
+      datadog: 'Alerts on late or incomplete data.',
+      'data-observability': 'From Metaplane through to Datadog.',
+      'data-quality': 'Parallel runs matched within 1%.',
+      microstrategy: 'Reports for executives and auditors.',
     },
   },
   {
     id: 'migration',
     label: 'Legacy → modern',
     stops: ['domo', 'yum-brands', 'data-migration', 'churchill-downs', 'snowflake'],
-    blurb:
-      'Five migrations across two jobs: a BI platform, a cost pipeline, a warehouse feed, report SQL and monitoring.',
+    blurb: 'Five migrations across two jobs.',
+    detail: true,
     notes: {
-      domo: "Yum!'s BI reporting layer before Power BI.",
-      'yum-brands':
-        'Led the move from Domo to Power BI with Git and Azure DevOps CI/CD, and rebuilt cloud cost ingestion on Azure Data Factory.',
+      domo: 'The BI platform Yum! moved off.',
+      'yum-brands': 'Domo to Power BI, with Git and CI/CD.',
       'data-migration': 'The thread through both jobs.',
-      'churchill-downs':
-        "Validated a slot machine feed's move off SFTP, SSIS and SQL Server; converted 120 MicroStrategy reports' T-SQL to Snowflake SQL with Python; moved monitoring from Metaplane to Datadog.",
-      snowflake:
-        'Where the legacy feeds and reports landed, with old and new pipelines run in parallel until results matched within 1%.',
+      'churchill-downs': 'Moved feeds, report SQL and monitoring.',
+      snowflake: 'Old and new matched within 1%.',
     },
   },
   {
     id: 'fun',
     label: 'Day job → Elden Ring',
     stops: ['churchill-downs', 'elden-ring'],
-    blurb:
-      'How my work at Churchill Downs connects to Elden Ring, by way of data modeling and two books.',
+    blurb: 'From my day job to Elden Ring, by way of data modeling and two books.',
   },
 ]
 
@@ -238,7 +238,9 @@ function syncUrl(params: { node?: string | null; path?: string | null }) {
   window.history.replaceState(null, '', url)
 }
 
-export default function KnowledgeGraph({ graph }: { graph: Graph }) {
+// `intro` (the landing page's name-and-title block) sits above the canvas on small screens
+// and over its top-left corner on wide ones, where the map fills the first screen.
+export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?: ReactNode }) {
   // Deep links: /?node=dbt or /?path=dbt,elden-ring (more stops allowed). Read once, on mount.
   const searchParams = useSearchParams()
   const initial = useMemo(() => {
@@ -251,6 +253,9 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
   }, [])
 
   const containerRef = useRef<HTMLDivElement>(null)
+  const introRef = useRef<HTMLDivElement>(null)
+  const routesRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
   const simRef = useRef<Simulation<SimNode, undefined> | null>(null)
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null)
@@ -280,7 +285,21 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
   // The route a visitor left by clicking one of its stops, for the "Back to" link.
   const [returnTo, setReturnTo] = useState<string[] | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
+  // A route draws itself stop by stop: its lines mount undrawn (keyed by drawId) and
+  // routeDrawn flips a moment later, which runs their CSS transitions.
+  const [drawId, setDrawId] = useState(0)
+  const [routeDrawn, setRouteDrawn] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
+  // Whether the wide (hero) layout is showing. Only decides where the search box opens, so
+  // there is one input at a time; everything else switches layout in CSS.
+  const [wide, setWide] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1280px)')
+    const sync = () => setWide(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
   // Opening search is always a deliberate click, so move focus straight into the box.
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus()
@@ -367,9 +386,37 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     return () => ro.disconnect()
   }, [])
 
+  // The part of the canvas nothing sits on top of. On wide screens the intro, the routes
+  // row and the side panel overlay the canvas, so routes are framed in what is left; in the
+  // stacked layout only the legend along the top edge is kept clear.
+  const freeRect = useCallback(() => {
+    const c = containerRef.current?.getBoundingClientRect()
+    const w = c?.width || size.w
+    const h = c?.height || size.h
+    let top = 36
+    let right = w
+    let bottom = h
+    if (c) {
+      const over = (el: HTMLElement | null) => {
+        const r = el?.getBoundingClientRect()
+        const hit =
+          r && r.width > 0 && r.bottom > c.top + 1 && r.top < c.bottom - 1 && r.right > c.left
+        return hit && r.left < c.right ? r : null
+      }
+      const panel = over(panelRef.current)
+      const head = over(introRef.current)
+      const routes = over(routesRef.current)
+      if (panel) right = panel.left - c.left - 16
+      if (head) top = head.bottom - c.top + 12
+      if (routes) bottom = routes.top - c.top - 12
+    }
+    return { x: 0, y: top, w: Math.max(160, right), h: Math.max(160, bottom - top) }
+  }, [size])
+
   // ---- fit the whole graph into view -----------------------------------------
+  // `bleed` ignores the overlays and uses the whole canvas (while the layout is settling).
   const fit = useCallback(
-    (animate: boolean, onlyIds?: Iterable<string>) => {
+    (animate: boolean, onlyIds?: Iterable<string>, bleed = false) => {
       const svg = svgRef.current
       const z = zoomRef.current
       if (!svg || !z) return
@@ -378,24 +425,24 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
       if (pts.length === 0) return
       const xs = pts.map((n) => n.x)
       const ys = pts.map((n) => n.y)
-      const minX = Math.min(...xs) - 40
-      const maxX = Math.max(...xs) + 40
+      // Extra room at the sides when framing a few nodes, so their names are not clipped.
+      const padX = subset ? 95 : 40
+      const minX = Math.min(...xs) - padX
+      const maxX = Math.max(...xs) + padX
       const minY = Math.min(...ys) - 40
       const maxY = Math.max(...ys) + 40
-      // Keep clear of the legend along the top edge.
-      const top = 36
-      const h = size.h - top
+      const fr = bleed ? { x: 0, y: 0, w: size.w, h: size.h } : freeRect()
       // Cap below 1.6, where every label appears, so a tight route stays readable.
-      const k = Math.min(1.5, 0.95 / Math.max((maxX - minX) / size.w, (maxY - minY) / h))
+      const k = Math.min(1.5, 0.95 / Math.max((maxX - minX) / fr.w, (maxY - minY) / fr.h))
       const t = zoomIdentity
-        .translate(size.w / 2, top + h / 2)
+        .translate(fr.x + fr.w / 2, fr.y + fr.h / 2)
         .scale(k)
         .translate(-(minX + maxX) / 2, -(minY + maxY) / 2)
       const sel = select(svg)
       if (animate) sel.transition().duration(500).call(z.transform, t)
       else sel.call(z.transform, t)
     },
-    [nodes, visibleIds, size]
+    [nodes, visibleIds, size, freeRect]
   )
 
   // ---- force layout -----------------------------------------------------------
@@ -415,7 +462,8 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     const spine = new Map<string, [number, number]>()
     const opening = initialPath.current
     if (opening && opening.length > 1) {
-      const wide = w >= h
+      const free = freeRect()
+      const wide = free.w >= free.h
       opening.forEach((id, i) => {
         const t = i / (opening.length - 1) - 0.5
         const along = (wide ? w : h) * 0.78 * t
@@ -494,7 +542,7 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
   useEffect(() => {
     if (tick > 10 && !settled && !userZoomed.current) {
       fittedRef.current = true
-      fit(false)
+      fit(false, undefined, true)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick])
@@ -540,13 +588,14 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
       const n = byId.get(id)
       if (!svg || !z || !n) return
       const k = Math.max(transform.k, 1.2)
+      const fr = freeRect()
       const t = zoomIdentity
-        .translate(size.w / 2, size.h / 2)
+        .translate(fr.x + fr.w / 2, fr.y + fr.h / 2)
         .scale(k)
         .translate(-n.x, -n.y)
       select(svg).transition().duration(450).call(z.transform, t)
     },
-    [byId, size, transform.k]
+    [byId, freeRect, transform.k]
   )
 
   // ---- selection, hover, paths -------------------------------------------------
@@ -575,6 +624,8 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
       const p = routeThrough(adjacency, via)
       setSelectedId(via[0])
       setPath(p)
+      setRouteDrawn(false)
+      setDrawId((d) => d + 1)
       setStops(via)
       setReturnTo(null)
       setQuery('')
@@ -596,6 +647,15 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     [adjacency, byId, fit]
   )
   const showPath = useCallback((from: string, to: string) => showRoute([from, to]), [showRoute])
+
+  // Draw the route once the layout has settled (so the opening route traces itself after
+  // the map comes to rest), and again whenever a new route is shown. A timer rather than
+  // an animation frame, so it still fires in a background tab.
+  useEffect(() => {
+    if (!path || routeDrawn || !settled) return
+    const t = setTimeout(() => setRouteDrawn(true), 60)
+    return () => clearTimeout(t)
+  }, [path, routeDrawn, settled, drawId])
 
   // "Show in graph" links (GraphLink) elsewhere on the page focus a node or path via a
   // window event. The ref keeps the listener stable while seeing the latest handlers.
@@ -628,24 +688,19 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     return s
   }, [focusId, adjacency])
   const pathSet = useMemo(() => (path ? new Set(path) : null), [path])
-  const pathEdges = useMemo(() => {
-    if (!path) return null
-    const s = new Set<string>()
-    for (let i = 0; i < path.length - 1; i++) s.add(`${path[i]}|${path[i + 1]}`)
-    return s
-  }, [path])
-  const onPathEdge = (l: SimLink) =>
-    !!pathEdges &&
-    (pathEdges.has(`${l.source}|${l.target}`) || pathEdges.has(`${l.target}|${l.source}`))
+  // Time per hop when a route draws itself: the whole route takes about 1.8s at most.
+  const drawStep = path && path.length > 1 ? Math.min(320, 1800 / (path.length - 1)) : 0
 
   const nodeOpacity = (id: string) => {
+    // The whole map shows at full strength until the layout settles; then the route takes over.
+    if (pathSet && !settled) return 1
     // Off-route nodes stay faintly visible, so the rest of the map reads as context.
     if (pathSet) return pathSet.has(id) ? 1 : 0.25
     if (neighborIds) return neighborIds.has(id) ? 1 : 0.18
     return 1
   }
   const linkOpacity = (l: SimLink) => {
-    if (pathSet) return onPathEdge(l) ? 1 : 0.1
+    if (pathSet) return settled ? 0.1 : 0.45
     if (focusId) return l.source === focusId || l.target === focusId ? 0.9 : 0.08
     return 0.45
   }
@@ -761,6 +816,138 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
 
   const laidOut = tick > 0
 
+  // The legend doubles as a filter by color family. It sits inside the canvas (as chips) in
+  // the stacked layout and in the panel's footer (as plain text) on wide screens.
+  const legend = (className: string, plain = false) => (
+    <div className={className}>
+      {domains.map((d) => {
+        const on = domainOn(d)
+        const look = plain
+          ? on
+            ? 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'
+            : 'text-gray-400 line-through dark:text-gray-500'
+          : `rounded-full border px-2 py-0.5 backdrop-blur-sm ${
+              on
+                ? 'border-gray-200 bg-white/80 text-gray-700 dark:border-gray-700 dark:bg-gray-950/70 dark:text-gray-200'
+                : 'border-transparent bg-white/50 text-gray-400 line-through dark:bg-gray-950/40 dark:text-gray-500'
+            }`
+        return (
+          <button
+            key={d}
+            type="button"
+            aria-pressed={on}
+            title={
+              on ? `Hide ${DOMAIN_LABEL[d].toLowerCase()}` : `Show ${DOMAIN_LABEL[d].toLowerCase()}`
+            }
+            onClick={() => toggleDomain(d)}
+            className={`pointer-events-auto flex items-center gap-1.5 text-[11px] font-medium transition ${look}`}
+          >
+            <span
+              aria-hidden
+              className={`h-2 w-2 rounded-full ${DOMAIN_BG[d]} ${on ? '' : 'opacity-30'}`}
+            />
+            {plain ? (
+              DOMAIN_LABEL[d]
+            ) : (
+              <>
+                <span className="sm:hidden">{LEGEND_SHORT[d]}</span>
+                <span className="hidden sm:inline">{DOMAIN_LABEL[d]}</span>
+              </>
+            )}
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  // Search and zoom: a column in the canvas corner when stacked, a row in the bottom bar
+  // on wide screens.
+  const controls = (className: string, row = false) => (
+    <div className={`overflow-hidden border text-gray-700 dark:text-gray-200 ${className}`}>
+      {[
+        {
+          label: searchOpen ? 'Close search' : 'Search the graph',
+          icon: searchOpen ? X : Search,
+          onClick: () => {
+            setQuery('')
+            setSearchOpen((o) => !o)
+          },
+        },
+        { label: 'Zoom in', icon: Plus, onClick: () => zoomBy(1.5) },
+        { label: 'Zoom out', icon: Minus, onClick: () => zoomBy(1 / 1.5) },
+        { label: 'Fit to view', icon: Maximize2, onClick: () => fit(true, path ?? undefined) },
+      ].map(({ label, icon: Icon, onClick }) => (
+        <button
+          key={label}
+          type="button"
+          aria-label={label}
+          title={label}
+          onClick={onClick}
+          className={`hover:bg-gray-900/5 dark:hover:bg-white/10 ${
+            row
+              ? 'p-2.5 [&:not(:last-child)]:border-r [&:not(:last-child)]:border-gray-200/80 dark:[&:not(:last-child)]:border-white/10'
+              : 'p-1.5 [&:not(:last-child)]:border-b [&:not(:last-child)]:border-gray-200 dark:[&:not(:last-child)]:border-gray-700'
+          }`}
+        >
+          <Icon size={row ? 15 : 14} aria-hidden />
+        </button>
+      ))}
+    </div>
+  )
+
+  // The search box. `upward` puts the results above the input, for the bottom bar.
+  const searchBox = (className: string, upward = false) => (
+    <div className={`flex gap-1 ${upward ? 'flex-col-reverse' : 'flex-col'} ${className}`}>
+      <div>
+        <label className="sr-only" htmlFor="kg-search">
+          Search the graph
+        </label>
+        <input
+          id="kg-search"
+          type="search"
+          ref={searchInputRef}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setQuery('')
+              setSearchOpen(false)
+            }
+          }}
+          placeholder={
+            pickingFrom ? 'Connect to… (dbt, Hades, Snowflake)' : 'Search: dbt, Hades, Snowflake…'
+          }
+          className="w-full rounded-md border-gray-300 bg-white text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100"
+        />
+      </div>
+      {results.length > 0 && (
+        <ul className="max-h-64 divide-y divide-gray-100 overflow-y-auto rounded-md border border-gray-200 bg-white text-sm shadow-sm dark:divide-gray-800 dark:border-gray-700 dark:bg-gray-950">
+          {results.map((n) => (
+            <li key={n.id}>
+              <button
+                type="button"
+                onClick={() =>
+                  pickingFrom && n.id !== pickingFrom
+                    ? showPath(pickingFrom, n.id)
+                    : selectNode(n.id, true)
+                }
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-900"
+              >
+                <span
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    DOMAIN_BG[DOMAIN_OF[n.type] ?? 'craft']
+                  }`}
+                />
+                <span className="flex-1 truncate text-gray-900 dark:text-gray-100">{n.label}</span>
+                <span className="text-xs text-gray-500">{TYPE_SINGULAR[n.type]}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+
   // ---- labels -------------------------------------------------------------------
   // Which labels to show, and on which side of their node, placed greedily from most to
   // least important so neighbours never print on top of each other. A label that would
@@ -816,38 +1003,67 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
   }
 
   return (
-    <div className={PALETTE_VARS_CLASS} data-palette="#257de0,#f47230,#00b894">
-      {/* Curated routes: actions, so square-cornered, unlike the round legend toggles */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Routes
-        </span>
-        {ROUTES.map((r) => {
-          const on = activeRoute?.id === r.id
-          return (
-            <button
-              key={r.id}
-              type="button"
-              aria-pressed={on}
-              title={on ? 'Back to the whole map' : undefined}
-              onClick={() => (on ? showOverview() : showRoute(r.stops))}
-              className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
-                on
-                  ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900'
-                  : 'border-gray-300 text-gray-800 hover:border-gray-900 dark:border-gray-600 dark:text-gray-100 dark:hover:border-gray-300'
-              }`}
-            >
-              {r.label}
-            </button>
-          )
-        })}
-      </div>
+    <div
+      className={`${PALETTE_VARS_CLASS} ${HERO_ROOT_CLASS}`}
+      data-palette="#257de0,#f47230,#00b894"
+    >
+      <div className={HERO_INNER_CLASS}>
+        {intro && (
+          <div
+            ref={introRef}
+            className="relative z-10 order-1 xl:order-none xl:col-start-1 xl:row-start-1 xl:max-w-xl [&_a]:pointer-events-auto"
+          >
+            {/* A soft patch of the canvas color, so the text stays readable over the map */}
+            <div
+              aria-hidden
+              className="absolute -inset-8 -z-10 hidden rounded-[3rem] bg-gray-50/80 blur-2xl dark:bg-gray-900/80 xl:block"
+            />
+            {intro}
+          </div>
+        )}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        {/* Canvas */}
+        {/* Curated routes; on wide screens one bar along the bottom, with the map controls at
+            its other end. Clicking the active route returns to the whole map. */}
+        <div
+          ref={routesRef}
+          className="relative z-10 order-2 mb-3 xl:order-none xl:col-span-2 xl:col-start-1 xl:row-start-3 xl:mb-0 xl:flex xl:items-end xl:justify-between xl:gap-4"
+        >
+          <div
+            className={`flex flex-wrap items-center gap-2 xl:pointer-events-auto xl:gap-1 xl:rounded-xl xl:border xl:py-1.5 xl:pl-4 xl:pr-1.5 ${GLASS}`}
+          >
+            <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 xl:mr-2">
+              Take a tour
+            </span>
+            {ROUTES.map((r) => {
+              const on = activeRoute?.id === r.id
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  aria-pressed={on}
+                  title={on ? 'Back to the whole map' : undefined}
+                  onClick={() => (on ? showOverview() : showRoute(r.stops))}
+                  className={`pointer-events-auto rounded-md border px-2.5 py-1 text-xs font-medium transition xl:rounded-lg xl:px-3 xl:py-1.5 xl:text-[13px] ${
+                    on
+                      ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900'
+                      : 'border-gray-300 bg-white/80 text-gray-800 hover:border-gray-900 dark:border-gray-600 dark:bg-gray-950/70 dark:text-gray-100 dark:hover:border-gray-300 xl:border-transparent xl:bg-transparent xl:hover:border-transparent xl:hover:bg-gray-900/5 dark:xl:border-transparent dark:xl:bg-transparent dark:xl:hover:border-transparent dark:xl:hover:bg-white/10'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              )
+            })}
+          </div>
+          <div className="pointer-events-auto relative hidden xl:block">
+            {searchOpen && wide && searchBox('absolute bottom-full right-0 z-30 mb-2 w-80', true)}
+            {controls(`flex rounded-xl ${GLASS}`, true)}
+          </div>
+        </div>
+
+        {/* Canvas: a full-width band in the stacked layout, the whole hero on wide screens */}
         <div
           ref={containerRef}
-          className={`relative ${CANVAS_HEIGHT_CLASS} scroll-mt-20 overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900`}
+          className={`pointer-events-auto order-3 scroll-mt-20 overflow-hidden border-y border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900 xl:order-none ${HERO_CANVAS_CLASS}`}
           onWheel={onCanvasWheel}
         >
           <svg
@@ -870,15 +1086,37 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                     y1={l.sourceNode.y}
                     x2={l.targetNode.x}
                     y2={l.targetNode.y}
-                    strokeWidth={onPathEdge(l) ? 3 : 1.25}
-                    className={
-                      onPathEdge(l)
-                        ? 'stroke-gray-900 dark:stroke-gray-100'
-                        : 'stroke-gray-400 dark:stroke-gray-600'
-                    }
+                    strokeWidth={1.25}
+                    className="stroke-gray-400 transition-opacity duration-300 motion-reduce:transition-none dark:stroke-gray-600"
                     opacity={linkOpacity(l)}
                   />
                 ))}
+              {/* The route, drawn hop by hop on top of the faded edges */}
+              {laidOut &&
+                path &&
+                path.slice(0, -1).map((id, i) => {
+                  const a = byId.get(id)!
+                  const b = byId.get(path[i + 1])!
+                  if (!visibleIds.has(a.id) || !visibleIds.has(b.id)) return null
+                  return (
+                    <line
+                      key={`${drawId}-${i}`}
+                      data-route-edge
+                      x1={a.x}
+                      y1={a.y}
+                      x2={b.x}
+                      y2={b.y}
+                      pathLength={1}
+                      strokeDasharray={1}
+                      strokeDashoffset={routeDrawn ? 0 : 1}
+                      strokeWidth={3}
+                      className="pointer-events-none stroke-gray-900 motion-reduce:!transition-none dark:stroke-gray-100"
+                      style={{
+                        transition: `stroke-dashoffset ${drawStep}ms linear ${i * drawStep}ms`,
+                      }}
+                    />
+                  )
+                })}
               {laidOut &&
                 nodes
                   .filter((n) => visibleIds.has(n.id))
@@ -894,7 +1132,7 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                         data-node={n.id}
                         transform={`translate(${n.x},${n.y})`}
                         opacity={nodeOpacity(n.id)}
-                        className="cursor-pointer"
+                        className="cursor-pointer transition-opacity duration-300 motion-reduce:transition-none"
                         style={{ touchAction: 'none' }}
                         onPointerDown={(e) => onNodePointerDown(e, n)}
                         onPointerMove={onNodePointerMove}
@@ -940,99 +1178,17 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
               Laying out the graph…
             </div>
           )}
-          {/* Legend, top left; it doubles as a filter by color family */}
-          {!searchOpen && (
-            <div className="absolute left-2 top-2 flex max-w-[calc(100%_-_3.5rem)] flex-wrap gap-1">
-              {domains.map((d) => {
-                const on = domainOn(d)
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    aria-pressed={on}
-                    title={
-                      on
-                        ? `Hide ${DOMAIN_LABEL[d].toLowerCase()}`
-                        : `Show ${DOMAIN_LABEL[d].toLowerCase()}`
-                    }
-                    onClick={() => toggleDomain(d)}
-                    className={`flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm transition ${
-                      on
-                        ? 'border-gray-200 bg-white/80 text-gray-700 dark:border-gray-700 dark:bg-gray-950/70 dark:text-gray-200'
-                        : 'border-transparent bg-white/50 text-gray-400 line-through dark:bg-gray-950/40 dark:text-gray-500'
-                    }`}
-                  >
-                    <span
-                      aria-hidden
-                      className={`h-2 w-2 rounded-full ${DOMAIN_BG[d]} ${on ? '' : 'opacity-30'}`}
-                    />
-                    <span className="sm:hidden">{LEGEND_SHORT[d]}</span>
-                    <span className="hidden sm:inline">{DOMAIN_LABEL[d]}</span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
+          {/* Legend, top left, in the stacked layout */}
+          {!searchOpen &&
+            legend('absolute left-2 top-2 flex max-w-[calc(100%_-_3.5rem)] xl:hidden')}
 
-          {/* Search, opened from the magnifier in the controls */}
-          {searchOpen && (
-            <div className="absolute left-2 right-12 top-2 z-10">
-              <label className="sr-only" htmlFor="kg-search">
-                Search the graph
-              </label>
-              <input
-                id="kg-search"
-                type="search"
-                ref={searchInputRef}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    setQuery('')
-                    setSearchOpen(false)
-                  }
-                }}
-                placeholder={
-                  pickingFrom
-                    ? 'Connect to… (dbt, Hades, Snowflake)'
-                    : 'Search: dbt, Hades, Snowflake…'
-                }
-                className="w-full rounded-md border-gray-300 bg-white text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100"
-              />
-              {results.length > 0 && (
-                <ul className="mt-1 max-h-64 divide-y divide-gray-100 overflow-y-auto rounded-md border border-gray-200 bg-white text-sm shadow-sm dark:divide-gray-800 dark:border-gray-700 dark:bg-gray-950">
-                  {results.map((n) => (
-                    <li key={n.id}>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          pickingFrom && n.id !== pickingFrom
-                            ? showPath(pickingFrom, n.id)
-                            : selectNode(n.id, true)
-                        }
-                        className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-900"
-                      >
-                        <span
-                          className={`h-2 w-2 shrink-0 rounded-full ${
-                            DOMAIN_BG[DOMAIN_OF[n.type] ?? 'craft']
-                          }`}
-                        />
-                        <span className="flex-1 truncate text-gray-900 dark:text-gray-100">
-                          {n.label}
-                        </span>
-                        <span className="text-xs text-gray-500">{TYPE_SINGULAR[n.type]}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
+          {/* Search, opened from the magnifier in the controls (stacked layout) */}
+          {searchOpen && !wide && searchBox('absolute left-2 right-12 top-2 z-30')}
 
           {pickingFrom && (
             <div
               role="status"
-              className="pointer-events-none absolute bottom-2 left-1/2 max-w-[calc(100%_-_1rem)] -translate-x-1/2 truncate whitespace-nowrap rounded-full bg-gray-900/90 px-3 py-1 text-xs text-white dark:bg-white/90 dark:text-gray-900"
+              className="pointer-events-none absolute bottom-2 left-1/2 max-w-[calc(100%_-_1rem)] -translate-x-1/2 truncate whitespace-nowrap rounded-full bg-gray-900/90 px-3 py-1 text-xs text-white dark:bg-white/90 dark:text-gray-900 xl:bottom-24"
             >
               Click a node to connect it to {byId.get(pickingFrom)?.label} · Esc to cancel
             </div>
@@ -1040,43 +1196,16 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
           {wheelHint && !pickingFrom && (
             <div
               aria-hidden
-              className="bg-gray-900/85 pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full px-3 py-1.5 text-xs text-white dark:bg-white/90 dark:text-gray-900"
+              className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-gray-900/90 px-3 py-1.5 text-xs text-white dark:bg-white/90 dark:text-gray-900"
             >
               Hold Ctrl or ⌘ and scroll to zoom
             </div>
           )}
-          <div className="absolute right-2 top-2 flex flex-col overflow-hidden rounded-md border border-gray-200 bg-white/90 text-gray-700 shadow-sm dark:border-gray-700 dark:bg-gray-950/90 dark:text-gray-200">
-            {[
-              {
-                label: searchOpen ? 'Close search' : 'Search the graph',
-                icon: searchOpen ? X : Search,
-                onClick: () => {
-                  setQuery('')
-                  setSearchOpen((o) => !o)
-                },
-              },
-              { label: 'Zoom in', icon: Plus, onClick: () => zoomBy(1.5) },
-              { label: 'Zoom out', icon: Minus, onClick: () => zoomBy(1 / 1.5) },
-              {
-                label: 'Fit to view',
-                icon: Maximize2,
-                onClick: () => fit(true, path ?? undefined),
-              },
-            ].map(({ label, icon: Icon, onClick }) => (
-              <button
-                key={label}
-                type="button"
-                aria-label={label}
-                title={label}
-                onClick={onClick}
-                className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 [&:not(:last-child)]:border-b [&:not(:last-child)]:border-gray-200 dark:[&:not(:last-child)]:border-gray-700"
-              >
-                <Icon size={14} aria-hidden />
-              </button>
-            ))}
-          </div>
+          {controls(
+            'absolute right-2 top-2 flex flex-col rounded-md border-gray-200 bg-white/90 shadow-sm dark:border-gray-700 dark:bg-gray-950/90 xl:hidden'
+          )}
           {!pickingFrom && (
-            <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-gray-500 dark:text-gray-400">
+            <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-gray-500 dark:text-gray-400 xl:hidden">
               <span className="[@media(pointer:coarse)]:hidden">
                 Ctrl/⌘ + scroll to zoom · drag to pan
               </span>
@@ -1087,11 +1216,12 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
           )}
         </div>
 
-        {/* Side panel */}
+        {/* Side panel: below the canvas when stacked, a floating card on wide screens */}
         <aside
-          className={`flex ${PANEL_MAX_HEIGHT_CLASS} flex-col rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950`}
+          ref={panelRef}
+          className={`pointer-events-auto relative z-10 order-4 mt-4 flex min-h-0 flex-col rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950 xl:order-none xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:max-h-full xl:self-start xl:rounded-2xl ${GLASS}`}
         >
-          <div className="flex-1 overflow-y-auto p-4 text-sm">
+          <div className="flex-1 overflow-y-auto p-4 text-sm xl:p-6">
             {path && selected ? (
               <PathView
                 path={path}
@@ -1104,7 +1234,7 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
             ) : path === null && pathTarget && selected ? (
               <div className="space-y-3">
                 <p className="text-gray-600 dark:text-gray-300">
-                  No path between <strong>{selected.label}</strong> and{' '}
+                  No connection between <strong>{selected.label}</strong> and{' '}
                   <strong>{byId.get(pathTarget)?.label}</strong> yet.
                 </p>
                 <button
@@ -1137,6 +1267,10 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
               <Intro graph={graph} />
             )}
           </div>
+          {/* What the colors mean; each one also hides or shows its family (wide screens) */}
+          <div className="hidden shrink-0 border-t border-gray-200/80 px-6 py-3 dark:border-white/10 xl:block">
+            {legend('flex items-center justify-between gap-3', true)}
+          </div>
         </aside>
       </div>
     </div>
@@ -1150,9 +1284,8 @@ function Intro({ graph }: { graph: Graph }) {
     <div className="space-y-5">
       <p className="text-gray-700 dark:text-gray-300">
         A map of what I work with and what I care about: {graph.stats.nodes} things,{' '}
-        {graph.stats.links} connections. Click any node to see how it ties into the rest, or follow
-        one of the routes above. Bigger circles have more connections (blog posts don't count toward
-        size).
+        {graph.stats.links} connections. Click any node to see how it ties into the rest, or take
+        one of the tours. Bigger circles have more connections (blog posts don't count toward size).
       </p>
       <p className="text-xs text-gray-500">
         Built from YAML in the site repo and tested like a dbt project on every deploy. The raw data
@@ -1415,56 +1548,82 @@ function PathView({
   const first = byId.get(path[0])
   const last = byId.get(path[path.length - 1])
   return (
-    <div className="space-y-3">
-      <div>
-        <h2 className="text-base font-bold leading-snug text-gray-900 dark:text-gray-100">
-          {route ? (
-            route.label
-          ) : (
-            <>
-              {first?.label} → {last?.label}
-            </>
-          )}{' '}
-          <span className="text-sm font-normal text-gray-500 dark:text-gray-400">
-            ({path.length - 1} steps)
-          </span>
-        </h2>
-        {route && <p className="mt-1 text-gray-600 dark:text-gray-300">{route.blurb}</p>}
-      </div>
-      <ol className="space-y-1">
+    <div>
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+        {route ? `Tour · ${path.length} stops` : `Connection · ${path.length - 1} steps`}
+      </p>
+      <h2 className="mt-1 text-lg font-bold leading-snug text-gray-900 dark:text-gray-100">
+        {route ? (
+          route.label
+        ) : (
+          <>
+            {first?.label} → {last?.label}
+          </>
+        )}
+      </h2>
+      {route && (
+        <p className="mt-1.5 leading-relaxed text-gray-600 dark:text-gray-300">{route.blurb}</p>
+      )}
+      {/* The stops as a timeline: one rail running through the dots */}
+      <ol className="mt-4">
         {hops.map((h, i) => {
           const n = byId.get(h.id)!
+          const note = route?.notes?.[h.id] ?? h.note
           return (
-            <li key={h.id} className="relative pl-5">
-              {i > 0 && (
-                <span className="absolute -top-2 left-[5px] h-3 border-l border-gray-300 dark:border-gray-700" />
+            <li key={`${h.id}-${i}`} className="relative pb-4 pl-6 last:pb-0">
+              {i < hops.length - 1 && (
+                <span
+                  aria-hidden
+                  className="absolute bottom-[-0.3rem] left-[4.5px] top-[1.15rem] w-px bg-gray-300 dark:bg-gray-700"
+                />
               )}
               <span
-                className={`absolute left-0 top-1.5 h-2.5 w-2.5 rounded-full ${
+                aria-hidden
+                className={`absolute left-0 top-[0.3rem] h-2.5 w-2.5 rounded-full ${
                   DOMAIN_BG[DOMAIN_OF[n.type] ?? 'craft']
                 }`}
               />
-              {h.rel && <span className="text-xs text-gray-500">{h.rel} </span>}
-              <button
-                type="button"
-                onClick={() => onPick(h.id)}
-                onMouseEnter={() => onHover(h.id)}
-                onMouseLeave={() => onHover(null)}
-                onFocus={() => onHover(h.id)}
-                onBlur={() => onHover(null)}
-                className="font-medium text-gray-900 underline-offset-2 hover:text-primary-600 hover:underline dark:text-gray-100 dark:hover:text-primary-400"
-              >
-                {n.label}
-              </button>
-              {(route?.notes?.[h.id] ?? h.note) && (
-                <span className="block text-xs text-gray-500 dark:text-gray-400">
-                  {route?.notes?.[h.id] ?? h.note}
-                </span>
+              <div className="leading-snug">
+                {h.rel && (
+                  <span className="text-xs text-gray-500 dark:text-gray-400">{h.rel} </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onPick(h.id)}
+                  onMouseEnter={() => onHover(h.id)}
+                  onMouseLeave={() => onHover(null)}
+                  onFocus={() => onHover(h.id)}
+                  onBlur={() => onHover(null)}
+                  className="text-left font-semibold text-gray-900 underline-offset-2 hover:text-primary-600 hover:underline dark:text-gray-100 dark:hover:text-primary-400"
+                >
+                  {n.label}
+                </button>
+              </div>
+              {note && (
+                <p className="mt-0.5 text-[13px] leading-relaxed text-gray-600 dark:text-gray-400">
+                  {note}
+                </p>
               )}
             </li>
           )
         })}
       </ol>
+      {route?.detail && (
+        <a
+          href="/#experience"
+          onClick={(e) => {
+            // Scroll in place when Experience is on this page; the href covers /graph.
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+            const el = document.getElementById('experience')
+            if (!el) return
+            e.preventDefault()
+            el.scrollIntoView({ behavior: 'auto', block: 'start' })
+          }}
+          className="mt-4 inline-block text-[13px] font-medium text-primary-500 hover:underline dark:text-primary-400"
+        >
+          The full story is in Experience ↓
+        </a>
+      )}
     </div>
   )
 }
