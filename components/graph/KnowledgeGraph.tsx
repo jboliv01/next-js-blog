@@ -1,0 +1,935 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import {
+  forceCenter,
+  forceCollide,
+  forceLink,
+  forceManyBody,
+  forceX,
+  forceY,
+  forceSimulation,
+  type Simulation,
+  type SimulationNodeDatum,
+} from 'd3-force'
+import { select } from 'd3-selection'
+import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
+import 'd3-transition'
+import Link from '@/components/Link'
+import {
+  DOMAIN_LABEL,
+  DOMAIN_OF,
+  REL_LABEL,
+  TYPE_LABEL,
+  TYPE_SINGULAR,
+  type Domain,
+  type Graph,
+  type GraphLink,
+  type GraphNode,
+} from './types'
+
+type SimNode = GraphNode & SimulationNodeDatum & { x: number; y: number }
+type SimLink = GraphLink & { sourceNode: SimNode; targetNode: SimNode }
+
+const DOMAIN_COLOR: Record<Domain, string> = {
+  work: 'var(--kg-work)',
+  craft: 'var(--kg-craft)',
+  life: 'var(--kg-life)',
+}
+const DOMAIN_BG: Record<Domain, string> = {
+  work: 'bg-[var(--kg-work)]',
+  craft: 'bg-[var(--kg-craft)]',
+  life: 'bg-[var(--kg-life)]',
+}
+
+const TOURS: { label: string; from: string; to: string }[] = [
+  { label: 'How does dbt connect to Elden Ring?', from: 'dbt', to: 'elden-ring' },
+  { label: 'From Homer to Hades', from: 'the-iliad', to: 'hades' },
+  { label: 'Snowflake to Streamlit', from: 'snowflake', to: 'streamlit' },
+]
+
+const radiusFor = (n: GraphNode) => 5 + Math.min(11, Math.sqrt(n.degree) * 2.2)
+
+// What a first-time visitor sees selected. dbt sits where work, projects, posts
+// and concepts meet, so its neighbourhood reads like a one-click résumé.
+const DEFAULT_NODE = 'dbt'
+const DEFAULT_HINT = 'Start here: this is where most of my work meets. Click anything to move on.'
+
+// Keep ?node= / ?path= in the address bar in step with the view, so any state is shareable.
+function syncUrl(params: { node?: string | null; path?: string | null }) {
+  if (typeof window === 'undefined') return
+  const url = new URL(window.location.href)
+  url.searchParams.delete('node')
+  url.searchParams.delete('path')
+  if (params.path) url.searchParams.set('path', params.path)
+  else if (params.node) url.searchParams.set('node', params.node)
+  window.history.replaceState(null, '', url)
+}
+
+export default function KnowledgeGraph({ graph }: { graph: Graph }) {
+  // Deep links: /graph?node=dbt or /graph?path=dbt,elden-ring. Read once, on mount.
+  const searchParams = useSearchParams()
+  const initial = useMemo(() => {
+    const ids = new Set(graph.nodes.map((n) => n.id))
+    const node = searchParams.get('node')
+    const [from, to] = (searchParams.get('path') ?? '').split(',')
+    const path = from && to && ids.has(from) && ids.has(to) ? ([from, to] as const) : null
+    return { node: node && ids.has(node) ? node : null, path }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const containerRef = useRef<HTMLDivElement>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
+  const simRef = useRef<Simulation<SimNode, undefined> | null>(null)
+  const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null)
+  const dragRef = useRef<{ node: SimNode; moved: boolean } | null>(null)
+
+  const [size, setSize] = useState({ w: 800, h: 560 })
+  const [tick, setTick] = useState(0)
+  const [settled, setSettled] = useState(false)
+  const userZoomed = useRef(false)
+  const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity)
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initial.path ? initial.path[0] : initial.node ?? DEFAULT_NODE
+  )
+  // The hint only accompanies the default selection, and goes away at the first click.
+  const [showHint, setShowHint] = useState(!initial.node && !initial.path)
+  const [hoverId, setHoverId] = useState<string | null>(null)
+  const [path, setPath] = useState<string[] | null>(null)
+  const [pathTarget, setPathTarget] = useState('')
+  const [query, setQuery] = useState('')
+  const allTypes = useMemo(
+    () => Object.keys(graph.nodeTypes).filter((t) => graph.stats.byType[t] > 0),
+    [graph]
+  )
+  const [activeTypes, setActiveTypes] = useState<Set<string>>(() => new Set(allTypes))
+
+  // ---- simulation data (built once per graph) --------------------------------
+  const { nodes, links, byId, adjacency } = useMemo(() => {
+    const nodes: SimNode[] = graph.nodes.map((n) => ({ ...n, x: 0, y: 0 }))
+    const byId = new Map(nodes.map((n) => [n.id, n]))
+    const links: SimLink[] = graph.links
+      .filter((l) => byId.has(l.source) && byId.has(l.target))
+      .map((l) => ({ ...l, sourceNode: byId.get(l.source)!, targetNode: byId.get(l.target)! }))
+    const adjacency = new Map<string, SimLink[]>()
+    for (const l of links) {
+      adjacency.set(l.source, [...(adjacency.get(l.source) ?? []), l])
+      adjacency.set(l.target, [...(adjacency.get(l.target) ?? []), l])
+    }
+    return { nodes, links, byId, adjacency }
+  }, [graph])
+
+  const visibleIds = useMemo(
+    () => new Set(nodes.filter((n) => activeTypes.has(n.type)).map((n) => n.id)),
+    [nodes, activeTypes]
+  )
+  const visibleLinks = useMemo(
+    () => links.filter((l) => visibleIds.has(l.source) && visibleIds.has(l.target)),
+    [links, visibleIds]
+  )
+
+  // ---- measure the container --------------------------------------------------
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      if (width > 0 && height > 0) setSize({ w: width, h: height })
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  // ---- fit the whole graph into view -----------------------------------------
+  const fit = useCallback(
+    (animate: boolean, onlyIds?: Iterable<string>) => {
+      const svg = svgRef.current
+      const z = zoomRef.current
+      if (!svg || !z) return
+      const subset = onlyIds ? new Set(onlyIds) : null
+      const pts = nodes.filter((n) => (subset ? subset.has(n.id) : visibleIds.has(n.id)))
+      if (pts.length === 0) return
+      const xs = pts.map((n) => n.x)
+      const ys = pts.map((n) => n.y)
+      const minX = Math.min(...xs) - 40
+      const maxX = Math.max(...xs) + 40
+      const minY = Math.min(...ys) - 40
+      const maxY = Math.max(...ys) + 40
+      const k = Math.min(2, 0.95 / Math.max((maxX - minX) / size.w, (maxY - minY) / size.h))
+      const t = zoomIdentity
+        .translate(size.w / 2, size.h / 2)
+        .scale(k)
+        .translate(-(minX + maxX) / 2, -(minY + maxY) / 2)
+      const sel = select(svg)
+      if (animate) sel.transition().duration(500).call(z.transform, t)
+      else sel.call(z.transform, t)
+    },
+    [nodes, visibleIds, size]
+  )
+
+  // ---- force layout -----------------------------------------------------------
+  useEffect(() => {
+    const { w, h } = size
+    // Seed positions by domain so the three areas settle into three regions.
+    const seed: Record<Domain, [number, number]> = {
+      work: [w * 0.3, h * 0.4],
+      craft: [w * 0.7, h * 0.4],
+      life: [w * 0.5, h * 0.75],
+    }
+    for (const n of nodes) {
+      const [sx, sy] = seed[DOMAIN_OF[n.type] ?? 'craft']
+      n.x = sx + (Math.random() - 0.5) * 80
+      n.y = sy + (Math.random() - 0.5) * 80
+    }
+    const sim = forceSimulation<SimNode>(nodes)
+      .force(
+        'link',
+        // d3 rewrites `source`/`target` on whatever it is given, so hand it copies
+        // and keep our own link objects (and their string ids) untouched.
+        forceLink<SimNode, { source: SimNode; target: SimNode; rel: string }>(
+          links.map((l) => ({ source: l.sourceNode, target: l.targetNode, rel: l.rel }))
+        )
+          .distance((l) => (l.rel === 'part_of' ? 40 : 70))
+          .strength(0.5)
+      )
+      .force('charge', forceManyBody().strength(-320))
+      .force(
+        'collide',
+        forceCollide<SimNode>().radius((d) => radiusFor(d) + 10)
+      )
+      .force('center', forceCenter(w / 2, h / 2))
+      // Nodes with no edges have nothing holding them, so pull them firmly toward their family.
+      .force(
+        'x',
+        forceX<SimNode>((d) => seed[DOMAIN_OF[d.type] ?? 'craft'][0]).strength((d) =>
+          d.degree === 0 ? 0.35 : 0.04
+        )
+      )
+      .force(
+        'y',
+        forceY<SimNode>((d) => seed[DOMAIN_OF[d.type] ?? 'craft'][1]).strength((d) =>
+          d.degree === 0 ? 0.35 : 0.04
+        )
+      )
+      .alphaDecay(0.03)
+      .on('tick', () => setTick((t) => t + 1))
+      .on('end', () => setSettled(true))
+    simRef.current = sim
+    return () => {
+      sim.stop()
+    }
+    // Lay out once; later resizes only re-fit the view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes, links])
+
+  // ---- zoom / pan -------------------------------------------------------------
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    const z = zoom<SVGSVGElement, unknown>()
+      .scaleExtent([0.25, 4])
+      .filter((event) => {
+        // Let node drags through; ignore right-clicks.
+        if ((event.target as Element).closest?.('[data-node]')) return false
+        return !event.button
+      })
+      .on('zoom', (event) => {
+        if (event.sourceEvent) userZoomed.current = true
+        setTransform(event.transform)
+      })
+    zoomRef.current = z
+    select(svg).call(z)
+    return () => {
+      select(svg).on('.zoom', null)
+    }
+  }, [])
+
+  // Fit once the layout has mostly settled, again when it finishes (unless the
+  // visitor has already started zooming), and when filters change.
+  const fittedRef = useRef(false)
+  useEffect(() => {
+    if (!fittedRef.current && tick > 80) {
+      fittedRef.current = true
+      fit(false)
+      // Apply a deep link once there is a layout to point at.
+      if (initial.path) showPath(initial.path[0], initial.path[1])
+      else if (initial.node) centerOn(initial.node)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick, fit])
+  useEffect(() => {
+    if (settled && !userZoomed.current) fit(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled])
+  useEffect(() => {
+    if (fittedRef.current) fit(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleIds])
+
+  const centerOn = useCallback(
+    (id: string) => {
+      const svg = svgRef.current
+      const z = zoomRef.current
+      const n = byId.get(id)
+      if (!svg || !z || !n) return
+      const k = Math.max(transform.k, 1.2)
+      const t = zoomIdentity
+        .translate(size.w / 2, size.h / 2)
+        .scale(k)
+        .translate(-n.x, -n.y)
+      select(svg).transition().duration(450).call(z.transform, t)
+    },
+    [byId, size, transform.k]
+  )
+
+  // ---- selection, hover, paths -------------------------------------------------
+  const selectNode = useCallback(
+    (id: string | null, pan = false) => {
+      setSelectedId(id)
+      setPath(null)
+      setPathTarget('')
+      setQuery('')
+      setShowHint(false)
+      syncUrl({ node: id })
+      if (id && pan) centerOn(id)
+      if (id && !activeTypes.has(byId.get(id)!.type)) {
+        setActiveTypes((prev) => new Set(prev).add(byId.get(id)!.type))
+      }
+    },
+    [centerOn, activeTypes, byId]
+  )
+
+  const findPath = useCallback(
+    (from: string, to: string): string[] | null => {
+      // Breadth-first search over every edge (filters are ignored so a path is always found).
+      const prev = new Map<string, string | null>([[from, null]])
+      const queue = [from]
+      while (queue.length) {
+        const cur = queue.shift()!
+        if (cur === to) break
+        for (const l of adjacency.get(cur) ?? []) {
+          const next = l.source === cur ? l.target : l.source
+          if (!prev.has(next)) {
+            prev.set(next, cur)
+            queue.push(next)
+          }
+        }
+      }
+      if (!prev.has(to)) return null
+      const out: string[] = []
+      for (let cur: string | null = to; cur; cur = prev.get(cur) ?? null) out.unshift(cur)
+      return out
+    },
+    [adjacency]
+  )
+
+  const showPath = useCallback(
+    (from: string, to: string) => {
+      const p = findPath(from, to)
+      setSelectedId(from)
+      setPath(p)
+      setPathTarget(to)
+      setQuery('')
+      setShowHint(false)
+      syncUrl({ path: `${from},${to}` })
+      if (p) {
+        setActiveTypes((prev) => {
+          const next = new Set(prev)
+          for (const id of p) next.add(byId.get(id)!.type)
+          return next
+        })
+        // Frame the whole route rather than the graph.
+        fit(true, p)
+      }
+    },
+    [findPath, byId, fit]
+  )
+
+  const focusId = hoverId ?? selectedId
+  const neighborIds = useMemo(() => {
+    if (!focusId) return null
+    const s = new Set<string>([focusId])
+    for (const l of adjacency.get(focusId) ?? []) {
+      s.add(l.source)
+      s.add(l.target)
+    }
+    return s
+  }, [focusId, adjacency])
+  const pathSet = useMemo(() => (path ? new Set(path) : null), [path])
+  const pathEdges = useMemo(() => {
+    if (!path) return null
+    const s = new Set<string>()
+    for (let i = 0; i < path.length - 1; i++) s.add(`${path[i]}|${path[i + 1]}`)
+    return s
+  }, [path])
+  const onPathEdge = (l: SimLink) =>
+    !!pathEdges &&
+    (pathEdges.has(`${l.source}|${l.target}`) || pathEdges.has(`${l.target}|${l.source}`))
+
+  const nodeOpacity = (id: string) => {
+    if (pathSet) return pathSet.has(id) ? 1 : 0.12
+    if (neighborIds) return neighborIds.has(id) ? 1 : 0.18
+    return 1
+  }
+  const linkOpacity = (l: SimLink) => {
+    if (pathSet) return onPathEdge(l) ? 1 : 0.06
+    if (focusId) return l.source === focusId || l.target === focusId ? 0.9 : 0.08
+    return 0.45
+  }
+
+  // ---- node dragging -----------------------------------------------------------
+  const toGraphCoords = (e: React.PointerEvent) => {
+    const rect = svgRef.current!.getBoundingClientRect()
+    return transform.invert([e.clientX - rect.left, e.clientY - rect.top])
+  }
+  const onNodePointerDown = (e: React.PointerEvent, n: SimNode) => {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+    dragRef.current = { node: n, moved: false }
+    n.fx = n.x
+    n.fy = n.y
+    simRef.current?.alphaTarget(0.25).restart()
+  }
+  const onNodePointerMove = (e: React.PointerEvent) => {
+    const d = dragRef.current
+    if (!d) return
+    const [x, y] = toGraphCoords(e)
+    if (Math.hypot(x - d.node.x, y - d.node.y) > 2) d.moved = true
+    d.node.fx = x
+    d.node.fy = y
+  }
+  const onNodePointerUp = (e: React.PointerEvent, n: SimNode) => {
+    const d = dragRef.current
+    dragRef.current = null
+    simRef.current?.alphaTarget(0)
+    n.fx = null
+    n.fy = null
+    if (d && !d.moved) selectNode(selectedId === n.id ? null : n.id)
+  }
+
+  // ---- derived for panel -------------------------------------------------------
+  const selected = selectedId ? byId.get(selectedId) ?? null : null
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return []
+    return nodes.filter((n) => n.label.toLowerCase().includes(q)).slice(0, 8)
+  }, [query, nodes])
+
+  const connections = useMemo(() => {
+    if (!selected) return []
+    const groups = new Map<string, { node: SimNode; note?: string }[]>()
+    for (const l of adjacency.get(selected.id) ?? []) {
+      const outgoing = l.source === selected.id
+      const other = outgoing ? l.targetNode : l.sourceNode
+      const [out, inc] = REL_LABEL[l.rel] ?? [l.rel, l.rel]
+      const key = outgoing ? out : inc
+      groups.set(key, [...(groups.get(key) ?? []), { node: other, note: l.note }])
+    }
+    return [...groups.entries()]
+  }, [selected, adjacency])
+
+  const laidOut = tick > 0
+
+  return (
+    <div
+      className="[--kg-craft:#00b894] [--kg-halo:#f9fafb] [--kg-life:#f47230] [--kg-work:#257de0] dark:[--kg-craft:#00a888] dark:[--kg-halo:#111827] dark:[--kg-life:#e76624] dark:[--kg-work:#338ced]"
+      data-palette="#257de0,#f47230,#00b894"
+    >
+      {/* Filters: one row above the canvas */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {allTypes.map((t) => {
+          const on = activeTypes.has(t)
+          const d = DOMAIN_OF[t] ?? 'craft'
+          return (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={on}
+              onClick={() =>
+                setActiveTypes((prev) => {
+                  const next = new Set(prev)
+                  if (next.has(t)) next.delete(t)
+                  else next.add(t)
+                  return next
+                })
+              }
+              className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                on
+                  ? 'border-gray-300 bg-white text-gray-800 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100'
+                  : 'border-transparent bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-500'
+              }`}
+            >
+              <span
+                className={`inline-block h-2 w-2 rounded-full ${DOMAIN_BG[d]} ${
+                  on ? '' : 'opacity-30'
+                }`}
+              />
+              {TYPE_LABEL[t] ?? t}
+              <span className="text-gray-400">{graph.stats.byType[t]}</span>
+            </button>
+          )
+        })}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTypes(new Set(allTypes))
+            selectNode(null)
+            fit(true)
+          }}
+          className="ml-auto text-xs text-gray-500 underline-offset-2 hover:underline dark:text-gray-400"
+        >
+          Reset view
+        </button>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        {/* Canvas */}
+        <div
+          ref={containerRef}
+          className="relative h-[55vh] min-h-[360px] overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900 lg:h-[640px]"
+        >
+          <svg
+            ref={svgRef}
+            width={size.w}
+            height={size.h}
+            className="block h-full w-full touch-none select-none"
+            role="img"
+            aria-label="Interactive knowledge graph. Use the list below the graph to browse the same data."
+            onClick={() => selectNode(null)}
+          >
+            <g transform={transform.toString()}>
+              {laidOut &&
+                visibleLinks.map((l) => (
+                  <line
+                    key={`${l.source}-${l.rel}-${l.target}`}
+                    x1={l.sourceNode.x}
+                    y1={l.sourceNode.y}
+                    x2={l.targetNode.x}
+                    y2={l.targetNode.y}
+                    strokeWidth={onPathEdge(l) ? 3 : 1.25}
+                    className={
+                      onPathEdge(l)
+                        ? 'stroke-gray-900 dark:stroke-gray-100'
+                        : 'stroke-gray-400 dark:stroke-gray-600'
+                    }
+                    opacity={linkOpacity(l)}
+                  />
+                ))}
+              {laidOut &&
+                nodes
+                  .filter((n) => visibleIds.has(n.id))
+                  .map((n) => {
+                    const r = radiusFor(n)
+                    const d = DOMAIN_OF[n.type] ?? 'craft'
+                    const emphasised =
+                      n.id === selectedId || (pathSet?.has(n.id) ?? false) || n.id === hoverId
+                    const showLabel =
+                      emphasised ||
+                      transform.k > 1.6 ||
+                      !!neighborIds?.has(n.id) ||
+                      (n.degree >= 5 && n.type !== 'post')
+                    return (
+                      <g
+                        key={n.id}
+                        data-node={n.id}
+                        transform={`translate(${n.x},${n.y})`}
+                        opacity={nodeOpacity(n.id)}
+                        className="cursor-pointer"
+                        onPointerDown={(e) => onNodePointerDown(e, n)}
+                        onPointerMove={onNodePointerMove}
+                        onPointerUp={(e) => onNodePointerUp(e, n)}
+                        onPointerEnter={() => setHoverId(n.id)}
+                        onPointerLeave={() => setHoverId((h) => (h === n.id ? null : h))}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <title>
+                          {n.label} · {TYPE_SINGULAR[n.type] ?? n.type}
+                        </title>
+                        {/* larger hit target than the mark */}
+                        <circle r={r + 8} fill="transparent" />
+                        <circle
+                          r={r}
+                          fill={DOMAIN_COLOR[d]}
+                          strokeWidth={n.id === selectedId ? 3 : 2}
+                          className={
+                            n.id === selectedId
+                              ? 'stroke-gray-900 dark:stroke-white'
+                              : 'stroke-gray-50 dark:stroke-gray-900'
+                          }
+                        />
+                        {showLabel && (
+                          <text
+                            y={r + 12}
+                            textAnchor="middle"
+                            className="pointer-events-none fill-gray-800 text-[11px] font-medium dark:fill-gray-200"
+                            style={{ paintOrder: 'stroke' }}
+                            stroke="var(--kg-halo)"
+                            strokeWidth={3}
+                          >
+                            {n.label.length > 26 ? `${n.label.slice(0, 24)}…` : n.label}
+                          </text>
+                        )}
+                      </g>
+                    )
+                  })}
+            </g>
+          </svg>
+          {!laidOut && (
+            <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-500">
+              Laying out the graph…
+            </div>
+          )}
+          <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-gray-500 dark:text-gray-400">
+            Scroll to zoom · drag to pan · click a node
+          </div>
+        </div>
+
+        {/* Side panel */}
+        <aside className="flex max-h-[640px] flex-col rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
+          <div className="border-b border-gray-200 p-3 dark:border-gray-800">
+            <label className="sr-only" htmlFor="kg-search">
+              Search the graph
+            </label>
+            <input
+              id="kg-search"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search: dbt, Hades, Snowflake…"
+              className="w-full rounded-md border-gray-300 bg-white text-sm focus:border-primary-500 focus:ring-primary-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+            />
+            {results.length > 0 && (
+              <ul className="mt-2 divide-y divide-gray-100 rounded-md border border-gray-200 text-sm dark:divide-gray-800 dark:border-gray-700">
+                {results.map((n) => (
+                  <li key={n.id}>
+                    <button
+                      type="button"
+                      onClick={() => selectNode(n.id, true)}
+                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-900"
+                    >
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${
+                          DOMAIN_BG[DOMAIN_OF[n.type] ?? 'craft']
+                        }`}
+                      />
+                      <span className="flex-1 truncate text-gray-900 dark:text-gray-100">
+                        {n.label}
+                      </span>
+                      <span className="text-xs text-gray-500">{TYPE_SINGULAR[n.type]}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 text-sm">
+            {path && selected ? (
+              <PathView
+                path={path}
+                byId={byId}
+                adjacency={adjacency}
+                onPick={(id) => selectNode(id, true)}
+                onClose={() => {
+                  setPath(null)
+                  setPathTarget('')
+                }}
+              />
+            ) : path === null && pathTarget && selected ? (
+              <div className="space-y-3">
+                <p className="text-gray-600 dark:text-gray-300">
+                  No path between <strong>{selected.label}</strong> and{' '}
+                  <strong>{byId.get(pathTarget)?.label}</strong> yet.
+                </p>
+                <button
+                  type="button"
+                  className="text-primary-500 hover:underline"
+                  onClick={() => setPathTarget('')}
+                >
+                  Back
+                </button>
+              </div>
+            ) : selected ? (
+              <NodeView
+                node={selected}
+                connections={connections}
+                nodes={nodes}
+                hint={showHint && selected.id === DEFAULT_NODE ? DEFAULT_HINT : undefined}
+                onPick={(id) => selectNode(id, true)}
+                onPath={(to) => showPath(selected.id, to)}
+                onClose={() => selectNode(null)}
+              />
+            ) : (
+              <Intro graph={graph} onTour={showPath} />
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+// ---- panel pieces -------------------------------------------------------------
+
+function Intro({ graph, onTour }: { graph: Graph; onTour: (from: string, to: string) => void }) {
+  return (
+    <div className="space-y-5">
+      <p className="text-gray-700 dark:text-gray-300">
+        A map of what I work with and what I care about: {graph.stats.nodes} things,{' '}
+        {graph.stats.links} connections. Click any node to see how it ties into the rest.
+      </p>
+      <div>
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Colour</h3>
+        <ul className="space-y-1.5">
+          {(Object.keys(DOMAIN_LABEL) as Domain[]).map((d) => (
+            <li key={d} className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
+              <span className={`h-3 w-3 rounded-full ${DOMAIN_BG[d]}`} />
+              {DOMAIN_LABEL[d]}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-gray-500">Bigger circles have more connections.</p>
+      </div>
+      <div>
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+          Try a path
+        </h3>
+        <ul className="space-y-1.5">
+          {TOURS.map((t) => (
+            <li key={t.label}>
+              <button
+                type="button"
+                onClick={() => onTour(t.from, t.to)}
+                className="w-full rounded-md border border-gray-200 px-3 py-2 text-left text-gray-800 hover:border-primary-500 hover:text-primary-600 dark:border-gray-700 dark:text-gray-200 dark:hover:border-primary-400"
+              >
+                {t.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="text-xs text-gray-500">
+        Built from YAML in the site repo and tested like a dbt project on every deploy. The raw data
+        is at{' '}
+        <Link href="/graph.json" className="text-primary-500 hover:underline">
+          /graph.json
+        </Link>
+        .
+      </p>
+    </div>
+  )
+}
+
+function NodeView({
+  node,
+  connections,
+  nodes,
+  hint,
+  onPick,
+  onPath,
+  onClose,
+}: {
+  node: GraphNode
+  connections: [string, { node: GraphNode; note?: string }[]][]
+  nodes: GraphNode[]
+  hint?: string
+  onPick: (id: string) => void
+  onPath: (to: string) => void
+  onClose: () => void
+}) {
+  const d = DOMAIN_OF[node.type] ?? 'craft'
+  const meta = [
+    node.role,
+    node.author && `by ${node.author}`,
+    node.status,
+    node.year && String(node.year),
+    node.date,
+    node.current && 'current',
+  ].filter(Boolean)
+  const href = node.url ?? node.repo
+  const hrefLabel = node.repo
+    ? 'View on GitHub'
+    : node.type === 'post'
+      ? 'Read the post'
+      : href?.startsWith('/')
+        ? 'Open'
+        : 'Website'
+  const [to, setTo] = useState('')
+
+  return (
+    <div className="space-y-4">
+      {hint && (
+        <p className="rounded-md border border-primary-500/40 bg-primary-500/10 px-3 py-2 text-xs text-gray-700 dark:text-gray-200">
+          {hint}
+        </p>
+      )}
+      <div>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-gray-500">
+            <span className={`h-2.5 w-2.5 rounded-full ${DOMAIN_BG[d]}`} />
+            {TYPE_SINGULAR[node.type] ?? node.type}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Clear selection"
+            className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+          >
+            ×
+          </button>
+        </div>
+        <h2 className="mt-1 text-lg font-bold leading-snug text-gray-900 dark:text-gray-100">
+          {node.label}
+        </h2>
+        {meta.length > 0 && (
+          <p className="text-xs text-gray-500 dark:text-gray-400">{meta.join(' · ')}</p>
+        )}
+        {href && (
+          <Link href={href} className="mt-1 inline-block text-primary-500 hover:underline">
+            {hrefLabel} →
+          </Link>
+        )}
+      </div>
+
+      {connections.map(([rel, items]) => (
+        <div key={rel}>
+          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+            {rel}
+          </h3>
+          <ul className="space-y-1">
+            {items.map(({ node: other, note }) => (
+              <li key={other.id}>
+                <button
+                  type="button"
+                  onClick={() => onPick(other.id)}
+                  className="flex w-full items-start gap-2 text-left text-gray-800 hover:text-primary-600 dark:text-gray-200 dark:hover:text-primary-400"
+                >
+                  <span
+                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                      DOMAIN_BG[DOMAIN_OF[other.type] ?? 'craft']
+                    }`}
+                  />
+                  <span>
+                    {other.label}
+                    {note && (
+                      <span className="block text-xs text-gray-500 dark:text-gray-400">{note}</span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+
+      <div className="border-t border-gray-200 pt-3 dark:border-gray-800">
+        <label
+          htmlFor="kg-path"
+          className="mb-1 block text-xs font-semibold uppercase text-gray-500"
+        >
+          Find a path from here to…
+        </label>
+        <div className="flex gap-2">
+          <select
+            id="kg-path"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            className="min-w-0 flex-1 rounded-md border-gray-300 bg-white text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+          >
+            <option value="">Choose…</option>
+            {nodes
+              .filter((n) => n.id !== node.id)
+              .sort((a, b) => a.label.localeCompare(b.label))
+              .map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.label}
+                </option>
+              ))}
+          </select>
+          <button
+            type="button"
+            disabled={!to}
+            onClick={() => to && onPath(to)}
+            className="rounded-md bg-primary-500 px-3 text-sm font-medium text-white disabled:opacity-40"
+          >
+            Go
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function PathView({
+  path,
+  byId,
+  adjacency,
+  onPick,
+  onClose,
+}: {
+  path: string[]
+  byId: Map<string, GraphNode>
+  adjacency: Map<string, (GraphLink & { sourceNode: GraphNode; targetNode: GraphNode })[]>
+  onPick: (id: string) => void
+  onClose: () => void
+}) {
+  const hops = path.map((id, i) => {
+    if (i === 0) return { id, rel: null as string | null, note: undefined as string | undefined }
+    const prev = path[i - 1]
+    const l = (adjacency.get(prev) ?? []).find(
+      (e) => (e.source === prev && e.target === id) || (e.source === id && e.target === prev)
+    )
+    const [out, inc] = l ? REL_LABEL[l.rel] ?? [l.rel, l.rel] : ['', '']
+    return { id, rel: l ? (l.source === prev ? out : inc) : null, note: l?.note }
+  })
+  const first = byId.get(path[0])
+  const last = byId.get(path[path.length - 1])
+  return (
+    <div className="space-y-3">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-gray-700 dark:text-gray-300">
+          <strong>{first?.label}</strong> to <strong>{last?.label}</strong> in {path.length - 1}{' '}
+          steps.
+        </p>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close path"
+          className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+        >
+          ×
+        </button>
+      </div>
+      <ol className="space-y-1">
+        {hops.map((h, i) => {
+          const n = byId.get(h.id)!
+          return (
+            <li key={h.id} className="relative pl-5">
+              {i > 0 && (
+                <span className="absolute -top-2 left-[5px] h-3 border-l border-gray-300 dark:border-gray-700" />
+              )}
+              <span
+                className={`absolute left-0 top-1.5 h-2.5 w-2.5 rounded-full ${
+                  DOMAIN_BG[DOMAIN_OF[n.type] ?? 'craft']
+                }`}
+              />
+              {h.rel && <span className="text-xs text-gray-500">{h.rel} </span>}
+              <button
+                type="button"
+                onClick={() => onPick(h.id)}
+                className="font-medium text-gray-900 hover:text-primary-600 dark:text-gray-100 dark:hover:text-primary-400"
+              >
+                {n.label}
+              </button>
+              {h.note && (
+                <span className="block text-xs text-gray-500 dark:text-gray-400">{h.note}</span>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}

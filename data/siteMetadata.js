@@ -11,7 +11,7 @@ const siteMetadata = {
   siteLogo: '/static/favicons/blob-scene-haikei-favicon-16x16.png',
   socialBanner: '/static/images/blob-scene-haikei-social-banner.png',
   email: 'jboliv01@gmail.com',
-  github: 'https://github.com',
+  github: 'https://github.com/jboliv01',
   twitter: 'https://twitter.com/jonah_oliver',
   linkedin: 'https://www.linkedin.com/in/jonah-oliver/',
   locale: 'en-US',

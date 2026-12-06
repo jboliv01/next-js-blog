@@ -2,6 +2,7 @@
 title: 'Data Engineering Zoomcamp, Week 4: Analytics Engineering with dbt'
 date: '2024-02-26'
 tags: ['Guide', 'dbt', 'SQL', 'CI/CD', 'Data Engineering', 'Data Visualization']
+entities: ['dbt', 'mage', 'bigquery', 'looker-studio', 'analytics-engineering', 'ci-cd', 'nyc-taxi-analytics']
 draft: false
 summary: Explore Takeaways from Week 4 of the Data Engineering Zoomcamp as we tackle the intricacies of dbt™ in Analytics Engineering, navigate data pipeline challenges, and explore the integration of dbt models with Looker Studio for advanced data analysis.
 ---
@@ -52,8 +53,8 @@ should set you on the right path. Otherwise, I will go into some issues I had wh
 
 ## Insufficient Memory
 
-I'll start by saying I was wrong in my [Week 3 post](http://localhost:3000/blog/de-zc-w3#mage-pipeline). More specifically, I designed a Mage pipeline with the purpose of ingesting all 
-of the necessary taxi data for our module (green, yellow & fhv). When I initially loaded all of the data into GCS, I used [this](http://localhost:3000/blog/de-zc-w3#python-ingestion-script-optional) local python script and only ***then*** did I explore implementing something similar with Mage. The issue is I only tested one taxi service (green)
+I'll start by saying I was wrong in my [Week 3 post](/blog/de-zc-w3#mage-pipeline). More specifically, I designed a Mage pipeline with the purpose of ingesting all 
+of the necessary taxi data for our module (green, yellow & fhv). When I initially loaded all of the data into GCS, I used [this](/blog/de-zc-w3#python-ingestion-script-optional) local python script and only ***then*** did I explore implementing something similar with Mage. The issue is I only tested one taxi service (green)
 and one year (2019), which was successful, but I found a plethora of issues when attempting to ingest the yellow taxi data, etc with Mage after the fact. My pipeline was failing because I was loading
 too much data into memory, more than my Docker container was configured to handle. This would cause the pipeline to fail and ultimately I would have to restart the docker container as it would freeze up due to memory constraints, resulting in one big headache.
 
@@ -141,7 +142,7 @@ Next you will need to set the project subdirectory to the location of of our dbt
 ![dashboard](../static/images/de-zc/w4/dbt-project-repository.png)
 
 ### Connect project to Data Warehouse
-Lastly, we need to link our project to our BigQuery Data Warehouse. This is pretty straight forward, as it allows us to import the service account key we generated in the previous module. At this point, you likely already have one downloaded, but see my previous post [here](http://localhost:3000/blog/de-zc-w1-2#download-an-api-key-for-your-service-account) if you need a refresher.
+Lastly, we need to link our project to our BigQuery Data Warehouse. This is pretty straight forward, as it allows us to import the service account key we generated in the previous module. At this point, you likely already have one downloaded, but see my previous post [here](/blog/de-zc-w1-2#download-an-api-key-for-your-service-account) if you need a refresher.
 
 ## Define dbt Models
 
