@@ -44,17 +44,49 @@ const DOMAIN_BG: Record<Domain, string> = {
 }
 
 const TOURS: { label: string; from: string; to: string }[] = [
-  { label: 'How does dbt connect to Elden Ring?', from: 'dbt', to: 'elden-ring' },
   { label: 'From Homer to Hades', from: 'the-iliad', to: 'hades' },
   { label: 'Snowflake to Streamlit', from: 'snowflake', to: 'streamlit' },
 ]
 
 const radiusFor = (n: GraphNode) => 5 + Math.min(11, Math.sqrt(n.degree) * 2.2)
 
-// What a first-time visitor sees selected. dbt sits where work, projects, posts
-// and concepts meet, so its neighbourhood reads like a one-click résumé.
-const DEFAULT_NODE = 'dbt'
-const DEFAULT_HINT = 'Start here: this is where most of my work meets. Click anything to move on.'
+// What a first-time visitor sees: the route from the day job to a favourite game.
+// It runs through data modeling, a book about it, and Piranesi, so one view shows
+// both what I do and who I am. The route is computed, so it follows the data.
+const DEFAULT_PATH: readonly [string, string] = ['churchill-downs', 'elden-ring']
+const DEFAULT_HINT = 'Start here: how my day job connects to Elden Ring. Click any stop to explore.'
+
+type Adjacency = Map<string, { source: string; target: string }[]>
+
+function adjacencyOf(links: { source: string; target: string }[]): Adjacency {
+  const adj: Adjacency = new Map()
+  for (const l of links) {
+    adj.set(l.source, [...(adj.get(l.source) ?? []), l])
+    adj.set(l.target, [...(adj.get(l.target) ?? []), l])
+  }
+  return adj
+}
+
+// Breadth-first search over every edge (filters are ignored so a path is always found).
+function shortestPath(adj: Adjacency, from: string, to: string): string[] | null {
+  const prev = new Map<string, string | null>([[from, null]])
+  const queue = [from]
+  while (queue.length) {
+    const cur = queue.shift()!
+    if (cur === to) break
+    for (const l of adj.get(cur) ?? []) {
+      const next = l.source === cur ? l.target : l.source
+      if (!prev.has(next)) {
+        prev.set(next, cur)
+        queue.push(next)
+      }
+    }
+  }
+  if (!prev.has(to)) return null
+  const out: string[] = []
+  for (let cur: string | null = to; cur; cur = prev.get(cur) ?? null) out.unshift(cur)
+  return out
+}
 
 // Keep ?node= / ?path= in the address bar in step with the view, so any state is shareable.
 function syncUrl(params: { node?: string | null; path?: string | null }) {
@@ -90,14 +122,19 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
   const [settled, setSettled] = useState(false)
   const userZoomed = useRef(false)
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity)
+  // Start in a path view (deep-linked or default) unless ?node= asked for a single node.
+  // Computed up front so the panel shows the route from the first paint.
+  const startPath = initial.path ?? (initial.node ? null : DEFAULT_PATH)
   const [selectedId, setSelectedId] = useState<string | null>(
-    initial.path ? initial.path[0] : initial.node ?? DEFAULT_NODE
+    startPath ? startPath[0] : initial.node
   )
-  // The hint only accompanies the default selection, and goes away at the first click.
+  const [path, setPath] = useState<string[] | null>(() =>
+    startPath ? shortestPath(adjacencyOf(graph.links), startPath[0], startPath[1]) : null
+  )
+  const [pathTarget, setPathTarget] = useState(startPath ? startPath[1] : '')
+  // The hint only accompanies the default view, and goes away at the first click.
   const [showHint, setShowHint] = useState(!initial.node && !initial.path)
   const [hoverId, setHoverId] = useState<string | null>(null)
-  const [path, setPath] = useState<string[] | null>(null)
-  const [pathTarget, setPathTarget] = useState('')
   const [query, setQuery] = useState('')
   const allTypes = useMemo(
     () => Object.keys(graph.nodeTypes).filter((t) => graph.stats.byType[t] > 0),
@@ -259,18 +296,13 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
   useEffect(() => {
     if (!settled) return
     fittedRef.current = true
-    if (initial.path) {
-      showPath(initial.path[0], initial.path[1])
-    } else if (initial.node) {
+    if (initial.node) {
       selectNode(initial.node, true)
+    } else if (path && (initial.path || !userZoomed.current)) {
+      // Frame the route (default or deep-linked) once positions are final.
+      fit(true, path)
     } else if (!userZoomed.current) {
-      const focus = byId.get(DEFAULT_NODE)
-      const ids = [
-        DEFAULT_NODE,
-        ...(adjacency.get(DEFAULT_NODE) ?? []).flatMap((l) => [l.source, l.target]),
-      ]
-      if (focus) fit(true, ids)
-      else fit(true)
+      fit(true)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settled])
@@ -313,26 +345,7 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
   )
 
   const findPath = useCallback(
-    (from: string, to: string): string[] | null => {
-      // Breadth-first search over every edge (filters are ignored so a path is always found).
-      const prev = new Map<string, string | null>([[from, null]])
-      const queue = [from]
-      while (queue.length) {
-        const cur = queue.shift()!
-        if (cur === to) break
-        for (const l of adjacency.get(cur) ?? []) {
-          const next = l.source === cur ? l.target : l.source
-          if (!prev.has(next)) {
-            prev.set(next, cur)
-            queue.push(next)
-          }
-        }
-      }
-      if (!prev.has(to)) return null
-      const out: string[] = []
-      for (let cur: string | null = to; cur; cur = prev.get(cur) ?? null) out.unshift(cur)
-      return out
-    },
+    (from: string, to: string) => shortestPath(adjacency, from, to),
     [adjacency]
   )
 
@@ -643,10 +656,13 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                 path={path}
                 byId={byId}
                 adjacency={adjacency}
+                hint={showHint ? DEFAULT_HINT : undefined}
                 onPick={(id) => selectNode(id, true)}
                 onClose={() => {
                   setPath(null)
                   setPathTarget('')
+                  setShowHint(false)
+                  syncUrl({ node: selectedId })
                 }}
               />
             ) : path === null && pathTarget && selected ? (
@@ -668,7 +684,6 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                 node={selected}
                 connections={connections}
                 nodes={nodes}
-                hint={showHint && selected.id === DEFAULT_NODE ? DEFAULT_HINT : undefined}
                 onPick={(id) => selectNode(id, true)}
                 onPath={(to) => showPath(selected.id, to)}
                 onClose={() => selectNode(null)}
@@ -738,7 +753,6 @@ function NodeView({
   node,
   connections,
   nodes,
-  hint,
   onPick,
   onPath,
   onClose,
@@ -746,7 +760,6 @@ function NodeView({
   node: GraphNode
   connections: [string, { node: GraphNode; note?: string }[]][]
   nodes: GraphNode[]
-  hint?: string
   onPick: (id: string) => void
   onPath: (to: string) => void
   onClose: () => void
@@ -772,11 +785,6 @@ function NodeView({
 
   return (
     <div className="space-y-4">
-      {hint && (
-        <p className="rounded-md border border-primary-500/40 bg-primary-500/10 px-3 py-2 text-xs text-gray-700 dark:text-gray-200">
-          {hint}
-        </p>
-      )}
       <div>
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-gray-500">
@@ -878,10 +886,12 @@ function PathView({
   path,
   byId,
   adjacency,
+  hint,
   onPick,
   onClose,
 }: {
   path: string[]
+  hint?: string
   byId: Map<string, GraphNode>
   adjacency: Map<string, (GraphLink & { sourceNode: GraphNode; targetNode: GraphNode })[]>
   onPick: (id: string) => void
@@ -900,6 +910,11 @@ function PathView({
   const last = byId.get(path[path.length - 1])
   return (
     <div className="space-y-3">
+      {hint && (
+        <p className="rounded-md border border-primary-500/40 bg-primary-500/10 px-3 py-2 text-xs text-gray-700 dark:text-gray-200">
+          {hint}
+        </p>
+      )}
       <div className="flex items-start justify-between gap-2">
         <p className="text-gray-700 dark:text-gray-300">
           <strong>{first?.label}</strong> to <strong>{last?.label}</strong> in {path.length - 1}{' '}
