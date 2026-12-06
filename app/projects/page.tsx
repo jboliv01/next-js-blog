@@ -10,7 +10,7 @@ export default function Projects() {
   return (
     <div className="bg-gray-100 dark:bg-gray-900">
       <div className="py-16">
-        <h1 className="text-3xl font-extrabold text-gray-900 dark:text-gray-100 sm:text-4xl sm:leading-10 md:text-6xl md:leading-14 mb-6 px-4">
+        <h1 className="mb-6 px-4 text-3xl font-extrabold text-gray-900 dark:text-gray-100 sm:text-4xl sm:leading-10 md:text-6xl md:leading-14">
           Projects
         </h1>
         <div className="grid gap-6 px-4 md:grid-cols-2 lg:grid-cols-3">
