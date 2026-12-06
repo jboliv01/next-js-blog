@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import React, { useState } from 'react'
 import Image from './Image'
 import Link from './Link'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 interface CardProps {
   title: string
@@ -23,68 +24,54 @@ const Card: React.FC<CardProps> = ({ title, description, imgSrcs = [], href }) =
   }
 
   return (
-    <div className="p-4 md:w-1/2 md:max-w-[544px]">
-      <div
-        className={`${
-          imgSrcs && 'h-full'
-        } overflow-hidden rounded-md border-2 border-gray-200 border-opacity-60 dark:border-gray-700`}
-      >
-        {imgSrcs.length > 0 && (
-          <div className="relative">
-            {href ? (
-              <Link href={href} aria-label={`Link to ${title}`}>
-                <Image
-                  alt={title}
-                  src={imgSrcs[currentIndex]}
-                  className="w-full object-cover object-center md:h-36 lg:h-48"
-                  width={544}
-                  height={306}
-                />
-              </Link>
-            ) : (
-              <Image
-                alt={title}
-                src={imgSrcs[currentIndex]}
-                className="w-full object-cover object-center md:h-36 lg:h-48"
-                width={544}
-                height={306}
-              />
-            )}
-            <button
-              className="absolute left-0 top-1/2 z-10 -translate-y-1/2 transform rounded-r-md bg-gray-800 bg-opacity-70 p-2 text-white"
-              onClick={handlePrevImage}
-            >
-              &#10094;
-            </button>
-            <button
-              className="absolute right-0 top-1/2 z-10 -translate-y-1/2 transform rounded-l-md bg-gray-800 bg-opacity-70 p-2 text-white"
-              onClick={handleNextImage}
-            >
-              &#10095;
-            </button>
-          </div>
-        )}
-        <div className="p-6">
-          <h2 className="mb-3 text-2xl font-bold leading-8 tracking-tight">
-            {href ? (
-              <Link href={href} aria-label={`Link to ${title}`}>
-                {title}
-              </Link>
-            ) : (
-              title
-            )}
-          </h2>
-          <p className="prose mb-3 max-w-none text-gray-500 dark:text-gray-400">{description}</p>
-          {href && (
-            <Link
-              href={href}
-              className="text-base font-medium leading-6 text-primary-500 hover:text-primary-600 dark:hover:text-primary-400"
-              aria-label={`Link to ${title}`}
-            >
-              Learn more &rarr;
-            </Link>
+    <div className="overflow-hidden rounded-lg bg-gray-800 shadow-lg transition-all duration-300 hover:shadow-xl">
+      {imgSrcs.length > 0 && (
+        <div className="relative aspect-video w-full overflow-hidden">
+          <Image
+            alt={title}
+            src={imgSrcs[currentIndex]}
+            className="h-full w-full object-cover object-center transition-all duration-300 hover:scale-105"
+            width={800}
+            height={450}
+          />
+          {imgSrcs.length > 1 && (
+            <>
+              <button
+                className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-black bg-opacity-50 p-2 text-white transition-opacity duration-300 hover:bg-opacity-75"
+                onClick={handlePrevImage}
+              >
+                <ChevronLeft size={24} />
+              </button>
+              <button
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-black bg-opacity-50 p-2 text-white transition-opacity duration-300 hover:bg-opacity-75"
+                onClick={handleNextImage}
+              >
+                <ChevronRight size={24} />
+              </button>
+            </>
           )}
         </div>
+      )}
+      <div className="p-6">
+        <h2 className="mb-3 text-2xl font-bold text-white">
+          {href ? (
+            <Link href={href} className="hover:text-primary-400">
+              {title}
+            </Link>
+          ) : (
+            title
+          )}
+        </h2>
+        <p className="mb-4 text-gray-300">{description}</p>
+        {href && (
+          <Link
+            href={href}
+            className="inline-flex items-center rounded-md bg-primary-500 px-4 py-2 text-sm font-medium text-white transition-colors duration-300 hover:bg-primary-600"
+          >
+            Learn more
+            <ChevronRight size={16} className="ml-2" />
+          </Link>
+        )}
       </div>
     </div>
   )
