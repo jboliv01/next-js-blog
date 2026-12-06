@@ -16,10 +16,10 @@ export default function Intro({ author }: Props) {
         <Image
           src={avatar}
           alt={`Portrait of ${name}`}
-          width={128}
-          height={128}
+          width={144}
+          height={144}
           priority
-          className="h-24 w-24 shrink-0 rounded-full object-cover sm:h-32 sm:w-32 xl:h-24 xl:w-24"
+          className="h-28 w-28 shrink-0 rounded-full object-cover sm:h-36 sm:w-36 xl:h-28 xl:w-28"
         />
       )}
       <div className="space-y-3">
