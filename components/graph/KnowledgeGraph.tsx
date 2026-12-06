@@ -58,7 +58,7 @@ const LEGEND_SHORT: Record<Domain, string> = { work: 'Work', craft: 'Tech', life
 const radiusFor = (n: { weight: number }) => 5 + Math.min(11, Math.sqrt(n.weight) * 2.2)
 
 // Curated routes, called "tours" in the interface ("Take a tour"), shown
-// as buttons with the graph (four at most, so the row stays
+// as buttons with the graph (kept to a handful, so the row stays
 // scannable). Each runs through its stops in order, taking the shortest path between
 // consecutive stops, so routes follow the data; consecutive stops here are all directly
 // connected. Labels are a word or two of plain language. `notes` caption a stop in the route panel for this route's story, in place of
@@ -76,7 +76,7 @@ type Route = {
 const ROUTES: Route[] = [
   {
     id: 'career',
-    label: 'Career path',
+    label: 'My Career',
     stops: ['kfc', 'power-bi', 'yum-brands', 'ci-cd', 'churchill-downs', 'dbt'],
     blurb: 'KFC to Yum! to Churchill Downs.',
     detail: true,
@@ -90,8 +90,35 @@ const ROUTES: Route[] = [
     },
   },
   {
+    id: 'interests',
+    label: 'My Interests',
+    stops: ['reading', 'the-iliad', 'greek-mythology', 'hades', 'video-games'],
+    blurb: "From Homer's epics to a game set in the Greek underworld.",
+    notes: {
+      reading: 'Three on the go, four finished this year.',
+      'the-iliad': 'Read in the Fagles translation.',
+      'greek-mythology': 'The thread through three books and a game.',
+      hades: 'A favorite: escaping the Greek underworld.',
+      'video-games': 'Seven favorites, from Resident Evil to Final Fantasy XIV.',
+    },
+  },
+  {
+    id: 'migration',
+    label: 'Migrations',
+    stops: ['domo', 'yum-brands', 'data-migration', 'churchill-downs', 'snowflake'],
+    blurb: 'Five moves from legacy to modern, across two jobs.',
+    detail: true,
+    notes: {
+      domo: 'The BI platform Yum! moved off.',
+      'yum-brands': 'Domo to Power BI, with Git and CI/CD.',
+      'data-migration': 'The thread through both jobs.',
+      'churchill-downs': 'Moved feeds, report SQL and monitoring.',
+      snowflake: 'Old and new matched within 1%.',
+    },
+  },
+  {
     id: 'trust',
-    label: 'Data pipeline',
+    label: 'Data Engineering',
     stops: [
       'aws',
       'snowflake',
@@ -111,20 +138,6 @@ const ROUTES: Route[] = [
       'data-observability': 'From Metaplane through to Datadog.',
       'data-quality': 'Parallel runs matched within 1%.',
       microstrategy: 'Reports for executives and auditors.',
-    },
-  },
-  {
-    id: 'migration',
-    label: 'Migrations',
-    stops: ['domo', 'yum-brands', 'data-migration', 'churchill-downs', 'snowflake'],
-    blurb: 'Five moves from legacy to modern, across two jobs.',
-    detail: true,
-    notes: {
-      domo: 'The BI platform Yum! moved off.',
-      'yum-brands': 'Domo to Power BI, with Git and CI/CD.',
-      'data-migration': 'The thread through both jobs.',
-      'churchill-downs': 'Moved feeds, report SQL and monitoring.',
-      snowflake: 'Old and new matched within 1%.',
     },
   },
   {

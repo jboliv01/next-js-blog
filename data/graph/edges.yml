@@ -18,6 +18,7 @@
 - churchill-downs applies data-migration
 - churchill-downs applies root-cause-analysis
 - churchill-downs applies data-visualization
+- churchill-downs applies business-intelligence
 
 - yum-brands uses sql
 - yum-brands uses python
@@ -30,11 +31,13 @@
 - yum-brands applies ci-cd
 - yum-brands applies data-visualization
 - yum-brands applies data-migration
+- yum-brands applies business-intelligence
 
 - kfc uses sql
 - kfc uses power-bi
 - kfc uses power-automate
 - kfc applies data-visualization
+- kfc applies business-intelligence
 
 # --- Projects ---
 - nyc-taxi-analytics uses mage
@@ -73,6 +76,11 @@
 - looker-studio enables data-visualization
 - streamlit enables data-visualization
 - power-bi enables data-visualization
+- power-bi enables business-intelligence
+- domo enables business-intelligence
+- microstrategy enables business-intelligence
+- looker-studio enables business-intelligence
+- business-intelligence related data-visualization | Dashboards and reports are how BI reaches people
 - domo enables data-visualization
 - datadog enables data-observability
 - azure-data-factory enables orchestration
