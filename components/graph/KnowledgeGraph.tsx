@@ -80,6 +80,9 @@ type Route = {
   rels?: Record<string, string>
   detail?: { label: string; section: string }
   spotlight?: boolean
+  // Hide the label as a heading in the panel (the opening view shows only its blurb).
+  // The label is still used for the "Back to" link.
+  untitled?: boolean
 }
 const EXPERIENCE_DETAIL = { label: 'The full story is in Experience', section: 'experience' }
 const ROUTES: Route[] = [
@@ -153,7 +156,8 @@ const ROUTES: Route[] = [
 // fixed rather than whatever the shortest path happens to be.
 const DEFAULT_ROUTE: Route = {
   id: 'opening',
-  label: 'Day job → Hades',
+  label: 'the start',
+  untitled: true,
   stops: [
     'churchill-downs',
     'data-warehousing',
@@ -164,7 +168,8 @@ const DEFAULT_ROUTE: Route = {
     'greek-mythology',
     'hades',
   ],
-  blurb: 'How my work connects to the rest of my life, by way of data modeling and Greek myth.',
+  blurb:
+    'How my work connects to the rest of my life, by way of data modeling and Greek mythology.',
   notes: {
     'the-odyssey': 'Read this year, in the Fagles translation.',
     'greek-mythology': 'Also behind The Iliad and The Song of Achilles.',
@@ -1694,17 +1699,27 @@ function PathView({
   const last = byId.get(path[path.length - 1])
   return (
     <div>
-      <h2 className="text-lg font-bold leading-snug text-gray-900 dark:text-gray-100">
-        {route ? (
-          route.label
-        ) : (
-          <>
-            {first?.label} → {last?.label}
-          </>
-        )}
-      </h2>
+      {!route?.untitled && (
+        <h2 className="text-lg font-bold leading-snug text-gray-900 dark:text-gray-100">
+          {route ? (
+            route.label
+          ) : (
+            <>
+              {first?.label} → {last?.label}
+            </>
+          )}
+        </h2>
+      )}
       {route && (
-        <p className="mt-1.5 leading-relaxed text-gray-600 dark:text-gray-300">{route.blurb}</p>
+        <p
+          className={`leading-relaxed ${
+            route.untitled
+              ? 'text-gray-700 dark:text-gray-200'
+              : 'mt-1.5 text-gray-600 dark:text-gray-300'
+          }`}
+        >
+          {route.blurb}
+        </p>
       )}
       {/* The stops as a timeline: one rail running through the dots */}
       <ol className="mt-4">
