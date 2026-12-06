@@ -88,7 +88,7 @@ const EXPERIENCE_DETAIL = { label: 'The full story is in Experience', section: '
 const ROUTES: Route[] = [
   {
     id: 'career',
-    label: 'My Career',
+    label: 'Career',
     stops: ['kfc', 'power-bi', 'yum-brands', 'ci-cd', 'dbt', 'churchill-downs'],
     blurb: 'From restaurant dashboards to owning releases for a 3,800+ model warehouse.',
     detail: EXPERIENCE_DETAIL,
@@ -106,21 +106,8 @@ const ROUTES: Route[] = [
     },
   },
   {
-    id: 'interests',
-    label: 'My Interests',
-    stops: ['reading', 'video-games', 'music'],
-    spotlight: true,
-    blurb: 'What I read, play and listen to.',
-    detail: { label: 'More in Off the clock', section: 'off-the-clock' },
-    notes: {
-      reading: 'Three on the go, four finished this year.',
-      'video-games': 'Seven favorites, from Resident Evil to Final Fantasy XIV.',
-      music: 'Seven favorite artists, from alt-country to post-punk.',
-    },
-  },
-  {
     id: 'projects',
-    label: 'My Projects',
+    label: 'Projects',
     stops: ['yelp-pipeline', 'nyc-taxi-analytics'],
     spotlight: true,
     blurb: 'End-to-end pipelines and warehouses built outside the day job.',
@@ -132,7 +119,7 @@ const ROUTES: Route[] = [
   },
   {
     id: 'trust',
-    label: 'Data Engineering',
+    label: 'Data engineering',
     stops: ['aws', 'snowflake', 'dbt', 'datadog', 'data-quality', 'microstrategy'],
     blurb: 'From a raw feed to a report auditors rely on.',
     detail: EXPERIENCE_DETAIL,
@@ -150,6 +137,19 @@ const ROUTES: Route[] = [
       datadog: 'Freshness and completeness alerts, moved off Metaplane.',
       'data-quality': 'Parallel runs matched within 1% before cutover.',
       microstrategy: 'Executive and revenue-audit reporting.',
+    },
+  },
+  {
+    id: 'interests',
+    label: 'Interests',
+    stops: ['reading', 'video-games', 'music'],
+    spotlight: true,
+    blurb: 'What I read, play and listen to.',
+    detail: { label: 'More in Off the clock', section: 'off-the-clock' },
+    notes: {
+      reading: 'Three on the go, four finished this year.',
+      'video-games': 'Seven favorites, from Resident Evil to Final Fantasy XIV.',
+      music: 'Seven favorite artists, from alt-country to post-punk.',
     },
   },
 ]
@@ -1434,7 +1434,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
             color that keeps the text readable. */}
         <aside
           ref={panelRef}
-          className="pointer-events-auto relative z-10 order-4 mt-6 flex min-h-0 flex-col xl:order-none xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:max-h-full xl:self-start xl:border-l xl:border-gray-300 xl:pl-8 dark:xl:border-gray-700"
+          className="pointer-events-auto relative z-10 order-4 mt-6 flex min-h-0 flex-col xl:order-none xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:max-h-full xl:self-start xl:border-l xl:border-gray-300 xl:pl-6 dark:xl:border-gray-700"
         >
           <div
             aria-hidden
@@ -1442,7 +1442,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
           />
           {/* The tours, as tabs at the top of the panel they change. Clicking the active one
               returns to the whole map. */}
-          <div className="mb-4 shrink-0 border-b border-gray-300 pb-3 dark:border-gray-700 xl:pt-1">
+          <div className="mb-5 shrink-0 xl:pt-1">
             <div className="mb-2 flex items-baseline justify-between gap-3">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Take a tour
@@ -1458,7 +1458,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
+            {/* A selector: one row of pills sized to their labels, the active tour filled */}
+            <div className="flex flex-wrap gap-1">
               {ROUTES.map((r) => {
                 const on = activeRoute?.id === r.id
                 return (
@@ -1468,10 +1469,10 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                     aria-pressed={on}
                     title={on ? 'Back to the whole map' : undefined}
                     onClick={() => (on ? showOverview() : showRoute(r.stops))}
-                    className={`rounded-md border px-2.5 py-1 text-[13px] font-medium transition ${
+                    className={`rounded-full border px-2.5 py-1 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 ${
                       on
-                        ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900'
-                        : 'border-gray-300 text-gray-800 hover:border-gray-900 dark:border-gray-600 dark:text-gray-100 dark:hover:border-gray-300'
+                        ? 'border-primary-500 bg-primary-500 text-on-primary'
+                        : 'border-gray-300 text-gray-800 hover:border-primary-500/40 hover:bg-primary-500/10 dark:border-gray-600 dark:text-gray-100'
                     }`}
                   >
                     {r.label}
