@@ -18,6 +18,7 @@ import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zo
 import 'd3-transition'
 import { Maximize2, Minus, Plus, Search, X } from 'lucide-react'
 import Link from '@/components/Link'
+import projectsData from '@/data/projectsData'
 import { PROOF, showInExperience } from './experienceProof'
 import {
   HERO_CANVAS_CLASS,
@@ -66,6 +67,10 @@ const radiusFor = (n: { weight: number }) => 5 + Math.min(11, Math.sqrt(n.weight
 // relationship ("loads into" rather than "related to"), so a tour can read like a story.
 // `detail` links down to the section that tells it in full. Clicking the active tour returns
 // to the whole map.
+//
+// A `spotlight` tour is not a line: its stops are hubs (projects), and it lights up each
+// hub with everything it uses or applies, so a visitor sees each project's whole stack.
+// Its `notes` are a one-line summary per hub.
 type Route = {
   id: string
   label: string
@@ -74,6 +79,7 @@ type Route = {
   notes?: Record<string, string>
   rels?: Record<string, string>
   detail?: { label: string; section: string }
+  spotlight?: boolean
 }
 const EXPERIENCE_DETAIL = { label: 'The full story is in Experience', section: 'experience' }
 const ROUTES: Route[] = [
@@ -108,21 +114,13 @@ const ROUTES: Route[] = [
   {
     id: 'projects',
     label: 'My Projects',
-    stops: ['aws', 'yelp-pipeline', 'dbt', 'nyc-taxi-analytics', 'data-visualization'],
+    stops: ['yelp-pipeline', 'nyc-taxi-analytics'],
+    spotlight: true,
     blurb: 'End-to-end pipelines and warehouses built outside the day job.',
     detail: { label: 'See the write-ups in Projects', section: 'projects' },
-    rels: {
-      'yelp-pipeline': 'powers',
-      dbt: 'modeled with',
-      'nyc-taxi-analytics': 'also used in',
-      'data-visualization': 'ends in',
-    },
     notes: {
-      aws: 'S3 storage and an EMR cluster for the Yelp build.',
-      'yelp-pipeline': 'Dagster, Spark and DuckDB over the ~8GB Yelp dataset.',
-      dbt: 'Staging and mart models in both projects.',
-      'nyc-taxi-analytics': 'NYC taxi trips in BigQuery, loaded with Mage.',
-      'data-visualization': 'Looker Studio and Streamlit dashboards on top.',
+      'yelp-pipeline': 'A batch pipeline over the ~8GB Yelp academic dataset.',
+      'nyc-taxi-analytics': 'Analytics engineering on NYC taxi trip data, 2019–2020.',
     },
   },
   {
@@ -174,7 +172,29 @@ const DEFAULT_ROUTE: Route = {
   },
 }
 
-type Adjacency = Map<string, { source: string; target: string }[]>
+// The curated route (tour or opening view) these stops name, if any.
+const findRoute = (via: string[] | null) =>
+  via ? [...ROUTES, DEFAULT_ROUTE].find((r) => r.stops.join(',') === via.join(',')) : undefined
+const isSpotlight = (via: string[] | null) => !!findRoute(via)?.spotlight
+
+type Adjacency = Map<string, { source: string; target: string; rel?: string }[]>
+
+// What a spotlight lights up: each hub's satellites (what it uses or applies), everything
+// lit, and the satellites more than one hub shares.
+function spotlightOf(adj: Adjacency, hubs: string[]) {
+  const sats = new Map<string, string[]>()
+  const count = new Map<string, number>()
+  for (const hub of hubs) {
+    const mine = (adj.get(hub) ?? [])
+      .filter((l) => l.source === hub && (l.rel === 'uses' || l.rel === 'applies'))
+      .map((l) => l.target)
+    sats.set(hub, mine)
+    for (const id of mine) count.set(id, (count.get(id) ?? 0) + 1)
+  }
+  const shared = new Set([...count].filter(([, c]) => c > 1).map(([id]) => id))
+  const lit = new Set([...hubs, ...count.keys()])
+  return { hubs, sats, shared, lit }
+}
 
 function adjacencyOf(links: { source: string; target: string }[]): Adjacency {
   const adj: Adjacency = new Map()
@@ -303,11 +323,12 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   // Start in a path view (deep-linked or default) unless ?node= asked for a single node.
   // Computed up front so the panel shows the route from the first paint.
   const startStops = initial.path ?? (initial.node ? null : DEFAULT_ROUTE.stops)
+  const startSpot = isSpotlight(startStops)
   const [selectedId, setSelectedId] = useState<string | null>(
-    startStops ? startStops[0] : initial.node
+    startStops ? (startSpot ? null : startStops[0]) : initial.node
   )
   const [path, setPath] = useState<string[] | null>(() =>
-    startStops ? routeThrough(adjacencyOf(graph.links), startStops) : null
+    startStops && !startSpot ? routeThrough(adjacencyOf(graph.links), startStops) : null
   )
   // The stops the current path was asked for (it names a curated route when they match).
   const [stops, setStops] = useState<string[] | null>(startStops)
@@ -319,6 +340,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   // The route a visitor left by clicking one of its stops, for the "Back to" link.
   const [returnTo, setReturnTo] = useState<string[] | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
+  // In a spotlight, the hub whose block the visitor is hovering in the panel.
+  const [spotFocus, setSpotFocus] = useState<string | null>(null)
   // A route draws itself stop by stop: its lines mount undrawn (keyed by drawId) and
   // routeDrawn flips a moment later, which runs their CSS transitions.
   const [drawId, setDrawId] = useState(0)
@@ -588,6 +611,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     } else if (path && (initial.path || !userZoomed.current)) {
       // Frame the route (default or deep-linked) once positions are final.
       fit(true, path)
+    } else if (startSpot && initial.path) {
+      fit(true, [...spotlightOf(adjacency, initial.path).lit])
     } else if (!userZoomed.current) {
       fit(true)
     }
@@ -641,6 +666,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       const leaving = stopsRef.current
       setReturnTo((prev) => (id ? leaving ?? prev : null))
       setStops(null)
+      setSpotFocus(null)
       setQuery('')
       setSearchOpen(false)
       setPickingFrom(null)
@@ -655,9 +681,12 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
 
   const showRoute = useCallback(
     (via: string[]) => {
-      const p = routeThrough(adjacency, via)
-      setSelectedId(via[0])
+      const spot = isSpotlight(via) ? spotlightOf(adjacency, via) : null
+      const p = spot ? null : routeThrough(adjacency, via)
+      const shown = spot ? [...spot.lit] : p
+      setSelectedId(spot ? null : via[0])
       setPath(p)
+      setSpotFocus(null)
       setRouteDrawn(false)
       setDrawId((d) => d + 1)
       setStops(via)
@@ -666,16 +695,16 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       setSearchOpen(false)
       setPickingFrom(null)
       syncUrl({ path: via.join(',') })
-      if (p) {
+      if (shown) {
         // Turn on any filtered-out type the route needs. Keep the same Set when nothing
         // changes: a new one re-runs the visibleIds effect, which re-fits the whole graph
         // over the route framing below.
         setActiveTypes((prev) => {
-          const missing = p.map((id) => byId.get(id)!.type).filter((t) => !prev.has(t))
+          const missing = shown.map((id) => byId.get(id)!.type).filter((t) => !prev.has(t))
           return missing.length ? new Set([...prev, ...missing]) : prev
         })
-        // Frame the whole route rather than the graph.
-        fit(true, p)
+        // Frame the whole route (or everything the spotlight lights) rather than the graph.
+        fit(true, shown)
       }
     },
     [adjacency, byId, fit]
@@ -685,11 +714,15 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   // Draw the route once the layout has settled (so the opening route traces itself after
   // the map comes to rest), and again whenever a new route is shown. A timer rather than
   // an animation frame, so it still fires in a background tab.
+  const spot = useMemo(
+    () => (isSpotlight(stops) ? spotlightOf(adjacency, stops!) : null),
+    [stops, adjacency]
+  )
   useEffect(() => {
-    if (!path || routeDrawn || !settled) return
+    if ((!path && !spot) || routeDrawn || !settled) return
     const t = setTimeout(() => setRouteDrawn(true), 60)
     return () => clearTimeout(t)
-  }, [path, routeDrawn, settled, drawId])
+  }, [path, spot, routeDrawn, settled, drawId])
 
   // "Show in graph" links (GraphLink) elsewhere on the page focus a node or path via a
   // window event. The ref keeps the listener stable while seeing the latest handlers.
@@ -725,7 +758,22 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   // Time per hop when a route draws itself: the whole route takes about 1.8s at most.
   const drawStep = path && path.length > 1 ? Math.min(320, 1800 / (path.length - 1)) : 0
 
+  // Spotlight weights: hubs and shared satellites are primary (full ink); other satellites are
+  // secondary (lighter) unless their hub is hovered in the panel, which also dims the other
+  // hub's satellites.
+  const spotStrong = (id: string) =>
+    !!spot &&
+    (spot.hubs.includes(id) ||
+      spot.shared.has(id) ||
+      (!!spotFocus && (spot.sats.get(spotFocus) ?? []).includes(id)))
+  const spotDimmed = (id: string) => !!spot && !!spotFocus && spot.lit.has(id) && !spotStrong(id)
+
   const nodeOpacity = (id: string) => {
+    if (spot) {
+      if (!settled) return 1
+      if (!spot.lit.has(id)) return 0.15
+      return spotStrong(id) ? 1 : spotDimmed(id) ? 0.3 : 0.65
+    }
     // The whole map shows at full strength until the layout settles; then the route takes over.
     if (pathSet && !settled) return 1
     // Off-route nodes stay faintly visible, so the rest of the map reads as context.
@@ -734,7 +782,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     return 1
   }
   const linkOpacity = (l: SimLink) => {
-    if (pathSet) return settled ? 0.1 : 0.45
+    if (pathSet || spot) return settled ? 0.08 : 0.45
     if (focusId) return l.source === focusId || l.target === focusId ? 0.9 : 0.08
     return 0.45
   }
@@ -820,9 +868,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     [selected, nodes, adjacency]
   )
 
-  const routeFor = (via: string[] | null) =>
-    via ? [...ROUTES, DEFAULT_ROUTE].find((r) => r.stops.join(',') === via.join(',')) : undefined
-  const activeRoute = path ? routeFor(stops) : undefined
+  const routeFor = findRoute
+  const activeRoute = path || spot ? routeFor(stops) : undefined
   const routeName = (via: string[]) =>
     routeFor(via)?.label ?? `${byId.get(via[0])?.label} → ${byId.get(via[via.length - 1])?.label}`
 
@@ -909,7 +956,11 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
         },
         { label: 'Zoom in', icon: Plus, onClick: () => zoomBy(1.5) },
         { label: 'Zoom out', icon: Minus, onClick: () => zoomBy(1 / 1.5) },
-        { label: 'Fit to view', icon: Maximize2, onClick: () => fit(true, path ?? undefined) },
+        {
+          label: 'Fit to view',
+          icon: Maximize2,
+          onClick: () => fit(true, path ?? (spot ? [...spot.lit] : undefined)),
+        },
       ].map(({ label, icon: Icon, onClick }) => (
         <button
           key={label}
@@ -990,10 +1041,12 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   // collide tries the other side of its node; if that collides too it is dropped, unless it
   // is selected, hovered or on the route, which always show.
   const isEmphasised = (id: string) =>
-    id === selectedId || (pathSet?.has(id) ?? false) || id === hoverId
+    id === selectedId || (pathSet?.has(id) ?? false) || id === hoverId || spotStrong(id)
+  // A spotlight's secondary satellites get smaller, lighter labels.
+  const isSecondary = (id: string) => !!spot && spot.lit.has(id) && !spotStrong(id)
   // Full names for whatever is in focus; long names elsewhere are shortened.
   const labelText = (n: GraphNode) =>
-    isEmphasised(n.id) || neighborIds?.has(n.id) || n.label.length <= 26
+    isEmphasised(n.id) || neighborIds?.has(n.id) || spot?.lit.has(n.id) || n.label.length <= 26
       ? n.label
       : `${n.label.slice(0, 24)}…`
   const labelSide = new Map<string, 'below' | 'above'>()
@@ -1001,13 +1054,15 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     const candidates = nodes
       .filter((n) => visibleIds.has(n.id))
       .map((n) => {
-        const prio = isEmphasised(n.id)
-          ? 3
-          : neighborIds?.has(n.id)
-            ? 2
-            : transform.k > 1.6 || (n.weight >= 5 && n.type !== 'post')
-              ? 1
-              : 0
+        const prio = spotDimmed(n.id)
+          ? 0
+          : isEmphasised(n.id)
+            ? 3
+            : spot?.lit.has(n.id) || neighborIds?.has(n.id)
+              ? 2
+              : transform.k > 1.6 || (n.weight >= 5 && n.type !== 'post')
+                ? 1
+                : 0
         return { n, prio }
       })
       .filter((c) => c.prio > 0)
@@ -1150,6 +1205,37 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                     />
                   )
                 })}
+              {/* A spotlight's links, hub to satellite, fading in once the layout settles */}
+              {laidOut &&
+                spot &&
+                spot.hubs.flatMap((hub) =>
+                  (spot.sats.get(hub) ?? []).map((id) => {
+                    const a = byId.get(hub)!
+                    const b = byId.get(id)!
+                    if (!visibleIds.has(a.id) || !visibleIds.has(b.id)) return null
+                    const strong = spotStrong(id) && (!spotFocus || spotFocus === hub)
+                    const o = !routeDrawn
+                      ? 0
+                      : spotFocus && spotFocus !== hub
+                        ? 0.2
+                        : strong
+                          ? 1
+                          : 0.65
+                    return (
+                      <line
+                        key={`${drawId}-${hub}-${id}`}
+                        data-route-edge
+                        x1={a.x}
+                        y1={a.y}
+                        x2={b.x}
+                        y2={b.y}
+                        strokeWidth={strong ? 2.5 : 1.5}
+                        opacity={o}
+                        className="pointer-events-none stroke-gray-900 transition-opacity duration-500 motion-reduce:transition-none dark:stroke-gray-100"
+                      />
+                    )
+                  })
+                )}
               {laidOut &&
                 nodes
                   .filter((n) => visibleIds.has(n.id))
@@ -1157,7 +1243,10 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                     const r = radiusFor(n)
                     const d = DOMAIN_OF[n.type] ?? 'craft'
                     // Ring both ends of a route (the start is also the selection).
-                    const ringed = n.id === selectedId || (!!path && n.id === path[path.length - 1])
+                    const ringed =
+                      n.id === selectedId ||
+                      (!!path && n.id === path[path.length - 1]) ||
+                      (!!spot && spot.hubs.includes(n.id))
                     const side = labelSide.get(n.id)
                     return (
                       <g
@@ -1190,7 +1279,11 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                           <text
                             y={side === 'below' ? r + 12 : -(r + 5)}
                             textAnchor="middle"
-                            className="pointer-events-none fill-gray-800 text-[11px] font-medium dark:fill-gray-200"
+                            className={`pointer-events-none font-medium ${
+                              isSecondary(n.id)
+                                ? 'fill-gray-600 text-[10px] dark:fill-gray-300'
+                                : 'fill-gray-800 text-[11px] dark:fill-gray-200'
+                            }`}
                             style={{ paintOrder: 'stroke' }}
                             stroke="var(--kg-halo)"
                             strokeWidth={3}
@@ -1258,7 +1351,16 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
             className="absolute -inset-y-6 -right-8 left-0 -z-10 hidden bg-gray-50/80 blur-2xl dark:bg-gray-900/80 xl:block"
           />
           <div className="flex-1 overflow-y-auto p-4 text-sm xl:p-0 xl:pb-5 xl:pt-1">
-            {path && selected ? (
+            {spot && activeRoute ? (
+              <SpotlightView
+                route={activeRoute}
+                spot={spot}
+                byId={byId}
+                focus={spotFocus}
+                onFocus={setSpotFocus}
+                onPick={(id) => selectNode(id, true)}
+              />
+            ) : path && selected ? (
               <PathView
                 path={path}
                 byId={byId}
@@ -1645,22 +1747,120 @@ function PathView({
           )
         })}
       </ol>
-      {route?.detail && (
-        <a
-          href={`/#${route.detail.section}`}
-          onClick={(e) => {
-            // Scroll in place when the section is on this page; the href covers /graph.
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
-            const el = document.getElementById(route.detail!.section)
-            if (!el) return
-            e.preventDefault()
-            el.scrollIntoView({ behavior: 'auto', block: 'start' })
-          }}
-          className="mt-4 inline-block text-[13px] font-medium text-primary-500 hover:underline dark:text-primary-400"
-        >
-          {route.detail.label} ↓
-        </a>
+      {route?.detail && <DetailLink detail={route.detail} />}
+    </div>
+  )
+}
+
+// Links a tour down to the section that tells its story in full. Scrolls in place when the
+// section is on this page; the href covers /graph.
+function DetailLink({ detail }: { detail: { label: string; section: string } }) {
+  return (
+    <a
+      href={`/#${detail.section}`}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+        const el = document.getElementById(detail.section)
+        if (!el) return
+        e.preventDefault()
+        el.scrollIntoView({ behavior: 'auto', block: 'start' })
+      }}
+      className="mt-4 inline-block text-[13px] font-medium text-primary-500 hover:underline dark:text-primary-400"
+    >
+      {detail.label} ↓
+    </a>
+  )
+}
+
+// A spotlight tour's panel: one compact block per hub (project) with its summary, its stack
+// and its links. Hovering a block focuses that project on the map.
+function SpotlightView({
+  route,
+  spot,
+  byId,
+  focus,
+  onFocus,
+  onPick,
+}: {
+  route: Route
+  spot: ReturnType<typeof spotlightOf>
+  byId: Map<string, GraphNode>
+  focus: string | null
+  onFocus: (hub: string | null) => void
+  onPick: (id: string) => void
+}) {
+  const shared = [...spot.shared].map((id) => byId.get(id)?.label).filter(Boolean)
+  return (
+    <div>
+      <h2 className="text-lg font-bold leading-snug text-gray-900 dark:text-gray-100">
+        {route.label}
+      </h2>
+      <p className="mt-1.5 leading-relaxed text-gray-600 dark:text-gray-300">{route.blurb}</p>
+      <ul className="mt-4 space-y-3">
+        {spot.hubs.map((hub) => {
+          const node = byId.get(hub)
+          if (!node) return null
+          const tools = (spot.sats.get(hub) ?? [])
+            .map((id) => byId.get(id))
+            .filter((n): n is GraphNode => !!n && n.type === 'tool')
+          const links = projectsData.find((p) => p.graphId === hub)?.links ?? []
+          const dimmed = !!focus && focus !== hub
+          return (
+            <li
+              key={hub}
+              onMouseEnter={() => onFocus(hub)}
+              onMouseLeave={() => onFocus(null)}
+              onFocus={() => onFocus(hub)}
+              onBlur={() => onFocus(null)}
+              className={`-mx-3 rounded-lg px-3 py-2 transition ${
+                focus === hub ? 'bg-gray-900/5 dark:bg-white/5' : ''
+              } ${dimmed ? 'opacity-60' : ''}`}
+            >
+              <button
+                type="button"
+                onClick={() => onPick(hub)}
+                className="text-left font-semibold text-gray-900 underline-offset-2 hover:underline dark:text-gray-100"
+              >
+                {node.label}
+              </button>
+              {route.notes?.[hub] && (
+                <p className="mt-0.5 text-[13px] leading-snug text-gray-600 dark:text-gray-400">
+                  {route.notes[hub]}
+                </p>
+              )}
+              <p className="mt-1.5 text-[13px] leading-relaxed text-gray-700 dark:text-gray-300">
+                {tools.map((t, i) => (
+                  <span key={t.id}>
+                    {i > 0 && <span className="text-gray-400 dark:text-gray-500"> · </span>}
+                    <span className={spot.shared.has(t.id) ? 'font-semibold' : undefined}>
+                      {t.label}
+                    </span>
+                  </span>
+                ))}
+              </p>
+              {links.length > 0 && (
+                <p className="mt-1.5 flex flex-wrap gap-x-3 text-xs font-medium">
+                  {links.map((l) => (
+                    <Link
+                      key={l.href}
+                      href={l.href}
+                      className="text-primary-500 hover:underline dark:text-primary-400"
+                    >
+                      {l.label} {/^https?:/.test(l.href) ? '↗' : '→'}
+                    </Link>
+                  ))}
+                </p>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {shared.length > 0 && (
+        <p className="mt-3 text-[13px] text-gray-600 dark:text-gray-400">
+          Both are built on <span className="font-semibold">{shared.join(' and ')}</span>.
+        </p>
       )}
+      {route.detail && <DetailLink detail={route.detail} />}
     </div>
   )
 }
