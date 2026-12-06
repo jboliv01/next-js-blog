@@ -4,7 +4,7 @@ const siteMetadata = {
   author: 'Jonah Oliver',
   headerTitle: 'Jonah Oliver',
   description:
-    'BI engineer in Louisville, Kentucky, working on data warehousing, dbt and data quality. A map of my work, projects and the books and games in between.',
+    'Data professional in Louisville, Kentucky, working on data quality, dbt and Snowflake. A map of my work, projects and the books and games in between.',
   language: 'en-us',
   theme: 'system', // system, dark or light
   siteUrl: 'https://jonahboliver.com',

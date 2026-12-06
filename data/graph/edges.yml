@@ -11,6 +11,26 @@
 - churchill-downs applies ci-cd
 - churchill-downs applies analytics-engineering
 - churchill-downs applies data-warehousing
+- churchill-downs uses sql
+- churchill-downs uses aws
+- churchill-downs uses datadog
+- churchill-downs applies data-observability
+
+- yum-brands uses sql
+- yum-brands uses python
+- yum-brands uses sql-server
+- yum-brands uses azure-data-factory
+- yum-brands uses azure-devops
+- yum-brands uses power-bi
+- yum-brands uses domo
+- yum-brands applies cloud-finops
+- yum-brands applies ci-cd
+- yum-brands applies data-visualization
+
+- kfc uses sql
+- kfc uses power-bi
+- kfc uses power-automate
+- kfc applies data-visualization
 
 # --- Projects ---
 - nyc-taxi-analytics uses mage
@@ -47,6 +67,12 @@
 - microstrategy enables data-visualization
 - looker-studio enables data-visualization
 - streamlit enables data-visualization
+- power-bi enables data-visualization
+- domo enables data-visualization
+- datadog enables data-observability
+- azure-data-factory enables orchestration
+- azure-devops enables ci-cd
+- data-observability related data-quality | Observability is how you notice when quality slips
 - bigquery related gcp | BigQuery is GCP's data warehouse
 - motherduck related duckdb | MotherDuck is DuckDB in the cloud
 - dimensional-modeling related data-warehousing | The design method behind most warehouses

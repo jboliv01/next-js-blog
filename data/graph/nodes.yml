@@ -5,14 +5,14 @@
 org:
   - id: churchill-downs
     label: Churchill Downs Incorporated
-    role: BI Engineer
+    role: Business Intelligence Quality Analyst
     current: true
   - id: yum-brands
     label: Yum! Brands
-    # TODO: role, and edges to the tools you used there
+    role: Business Intelligence Analyst, previously Data Steward
   - id: kfc
     label: KFC
-    # TODO: role, and edges to the tools you used there
+    role: Site Reliability Engineer
 
 tool:
   - { id: dbt, label: dbt, url: https://www.getdbt.com }
@@ -32,6 +32,14 @@ tool:
   - { id: motherduck, label: MotherDuck }
   - { id: looker-studio, label: Looker Studio }
   - { id: streamlit, label: Streamlit }
+  - { id: sql, label: SQL }
+  - { id: sql-server, label: SQL Server }
+  - { id: azure-data-factory, label: Azure Data Factory }
+  - { id: azure-devops, label: Azure DevOps }
+  - { id: power-bi, label: Power BI }
+  - { id: domo, label: Domo }
+  - { id: power-automate, label: Power Automate }
+  - { id: datadog, label: Datadog }
 
 concept:
   - { id: data-quality, label: Data Quality }
@@ -45,6 +53,8 @@ concept:
   - { id: infrastructure-as-code, label: Infrastructure as Code }
   - { id: data-visualization, label: Data Visualization }
   - { id: machine-learning, label: Machine Learning }
+  - { id: data-observability, label: Data Observability }
+  - { id: cloud-finops, label: Cloud FinOps }
 
 project:
   - id: nyc-taxi-analytics

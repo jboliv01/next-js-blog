@@ -89,6 +89,50 @@ function shortestPath(adj: Adjacency, from: string, to: string): string[] | null
   return out
 }
 
+// Hop count from one node to every node it can reach.
+function distancesFrom(adj: Adjacency, from: string): Map<string, number> {
+  const dist = new Map<string, number>([[from, 0]])
+  const queue = [from]
+  while (queue.length) {
+    const cur = queue.shift()!
+    for (const l of adj.get(cur) ?? []) {
+      const next = l.source === cur ? l.target : l.source
+      if (!dist.has(next)) {
+        dist.set(next, dist.get(cur)! + 1)
+        queue.push(next)
+      }
+    }
+  }
+  return dist
+}
+
+// "How does this connect to…" suggestions: at most one node per type, in an order that
+// crosses between work and the rest of life, preferring routes of 3–6 steps (long enough
+// to surprise, short enough to follow), then better-connected nodes.
+const SUGGEST_ORDER: Record<'work' | 'life', string[]> = {
+  work: ['game', 'book', 'project', 'org'],
+  life: ['org', 'project', 'tool', 'game', 'book'],
+}
+function suggestDestinations(nodes: GraphNode[], adj: Adjacency, from: GraphNode, max = 3) {
+  const dist = distancesFrom(adj, from.id)
+  const side = DOMAIN_OF[from.type] === 'life' ? 'life' : 'work'
+  const inRange = (d: number) => (d >= 3 && d <= 6 ? 0 : 1)
+  const out: { node: GraphNode; steps: number }[] = []
+  for (const type of SUGGEST_ORDER[side]) {
+    if (out.length >= max) break
+    const best = nodes
+      .filter((n) => n.type === type && n.id !== from.id && (dist.get(n.id) ?? 0) >= 2)
+      .sort(
+        (a, b) =>
+          inRange(dist.get(a.id)!) - inRange(dist.get(b.id)!) ||
+          b.degree - a.degree ||
+          a.label.localeCompare(b.label)
+      )[0]
+    if (best) out.push({ node: best, steps: dist.get(best.id)! })
+  }
+  return out
+}
+
 // Keep ?node= / ?path= in the address bar in step with the view, so any state is shareable.
 function syncUrl(params: { node?: string | null; path?: string | null }) {
   if (typeof window === 'undefined') return
@@ -135,6 +179,8 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
   const [pathTarget, setPathTarget] = useState(startPath ? startPath[1] : '')
   // The hint only accompanies the default view, and goes away at the first click.
   const [showHint, setShowHint] = useState(!initial.node && !initial.path)
+  // While set, the next node clicked (on the map or in search) becomes the path's destination.
+  const [pickingFrom, setPickingFrom] = useState<string | null>(null)
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const allTypes = useMemo(
@@ -336,6 +382,7 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
       setPathTarget('')
       setQuery('')
       setShowHint(false)
+      setPickingFrom(null)
       syncUrl({ node: id })
       if (id && pan) centerOn(id)
       if (id && !activeTypes.has(byId.get(id)!.type)) {
@@ -358,6 +405,7 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
       setPathTarget(to)
       setQuery('')
       setShowHint(false)
+      setPickingFrom(null)
       syncUrl({ path: `${from},${to}` })
       if (p) {
         setActiveTypes((prev) => {
@@ -452,7 +500,31 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     simRef.current?.alphaTarget(0)
     n.fx = null
     n.fy = null
-    if (d && !d.moved) selectNode(selectedId === n.id ? null : n.id)
+    if (!d || d.moved) return
+    if (pickingFrom) {
+      if (n.id === pickingFrom) setPickingFrom(null)
+      else showPath(pickingFrom, n.id)
+    } else {
+      selectNode(selectedId === n.id ? null : n.id)
+    }
+  }
+
+  // Escape leaves pick-on-map mode.
+  useEffect(() => {
+    if (!pickingFrom) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPickingFrom(null)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [pickingFrom])
+
+  const startPicking = (id: string) => {
+    setPickingFrom(id)
+    // On narrow screens the panel sits below the canvas; bring the whole map (and the banner
+    // at its top) into view below the sticky header. scroll-mt-20 on the canvas sets the gap.
+    const el = containerRef.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    if (r.top < 80 || r.bottom > window.innerHeight) el.scrollIntoView({ block: 'start' })
   }
 
   // ---- derived for panel -------------------------------------------------------
@@ -475,6 +547,11 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     }
     return [...groups.entries()]
   }, [selected, adjacency])
+
+  const suggestions = useMemo(
+    () => (selected ? suggestDestinations(nodes, adjacency, selected) : []),
+    [selected, nodes, adjacency]
+  )
 
   const laidOut = tick > 0
 
@@ -531,22 +608,24 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
         {/* Canvas */}
         <div
           ref={containerRef}
-          className={`relative ${CANVAS_HEIGHT_CLASS} overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900`}
+          className={`relative ${CANVAS_HEIGHT_CLASS} scroll-mt-20 overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900`}
         >
           <svg
             ref={svgRef}
             width={size.w}
             height={size.h}
-            className="block h-full w-full touch-none select-none"
+            className={`block h-full w-full touch-none select-none ${
+              pickingFrom ? 'cursor-crosshair' : ''
+            }`}
             role="img"
             aria-label="Interactive knowledge graph. Use the list below the graph to browse the same data."
-            onClick={() => selectNode(null)}
+            onClick={() => (pickingFrom ? setPickingFrom(null) : selectNode(null))}
           >
             <g transform={transform.toString()}>
               {laidOut &&
                 visibleLinks.map((l) => (
                   <line
-                    key={`${l.source}-${l.rel}-${l.target}`}
+                    key={`${l.sourceNode.id}-${l.rel}-${l.targetNode.id}`}
                     x1={l.sourceNode.x}
                     y1={l.sourceNode.y}
                     x2={l.targetNode.x}
@@ -624,6 +703,14 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
               Laying out the graph…
             </div>
           )}
+          {pickingFrom && (
+            <div
+              role="status"
+              className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-gray-900/90 px-3 py-1 text-xs text-white dark:bg-white/90 dark:text-gray-900"
+            >
+              Click a node to connect it to {byId.get(pickingFrom)?.label} · Esc to cancel
+            </div>
+          )}
           <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-gray-500 dark:text-gray-400">
             Scroll to zoom · drag to pan · click a node
           </div>
@@ -651,7 +738,11 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                   <li key={n.id}>
                     <button
                       type="button"
-                      onClick={() => selectNode(n.id, true)}
+                      onClick={() =>
+                        pickingFrom && n.id !== pickingFrom
+                          ? showPath(pickingFrom, n.id)
+                          : selectNode(n.id, true)
+                      }
                       className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-900"
                     >
                       <span
@@ -703,9 +794,12 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
               <NodeView
                 node={selected}
                 connections={connections}
-                nodes={nodes}
+                suggestions={suggestions}
+                picking={pickingFrom === selected.id}
                 onPick={(id) => selectNode(id, true)}
                 onPath={(to) => showPath(selected.id, to)}
+                onStartPicking={() => startPicking(selected.id)}
+                onCancelPicking={() => setPickingFrom(null)}
                 onClose={() => selectNode(null)}
               />
             ) : (
@@ -772,16 +866,22 @@ function Intro({ graph, onTour }: { graph: Graph; onTour: (from: string, to: str
 function NodeView({
   node,
   connections,
-  nodes,
+  suggestions,
+  picking,
   onPick,
   onPath,
+  onStartPicking,
+  onCancelPicking,
   onClose,
 }: {
   node: GraphNode
   connections: [string, { node: GraphNode; note?: string }[]][]
-  nodes: GraphNode[]
+  suggestions: { node: GraphNode; steps: number }[]
+  picking: boolean
   onPick: (id: string) => void
   onPath: (to: string) => void
+  onStartPicking: () => void
+  onCancelPicking: () => void
   onClose: () => void
 }) {
   const d = DOMAIN_OF[node.type] ?? 'craft'
@@ -801,7 +901,6 @@ function NodeView({
       : href?.startsWith('/')
         ? 'Open'
         : 'Website'
-  const [to, setTo] = useState('')
 
   return (
     <div className="space-y-4">
@@ -864,40 +963,56 @@ function NodeView({
         </div>
       ))}
 
-      <div className="border-t border-gray-200 pt-3 dark:border-gray-800">
-        <label
-          htmlFor="kg-path"
-          className="mb-1 block text-xs font-semibold uppercase text-gray-500"
-        >
-          Find a path from here to…
-        </label>
-        <div className="flex gap-2">
-          <select
-            id="kg-path"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            className="min-w-0 flex-1 rounded-md border-gray-300 bg-white text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-          >
-            <option value="">Choose…</option>
-            {nodes
-              .filter((n) => n.id !== node.id)
-              .sort((a, b) => a.label.localeCompare(b.label))
-              .map((n) => (
-                <option key={n.id} value={n.id}>
-                  {n.label}
-                </option>
-              ))}
-          </select>
-          <button
-            type="button"
-            disabled={!to}
-            onClick={() => to && onPath(to)}
-            className="rounded-md bg-primary-500 px-3 text-sm font-medium text-white disabled:opacity-40"
-          >
-            Go
-          </button>
+      {(suggestions.length > 0 || picking) && (
+        <div className="border-t border-gray-200 pt-3 dark:border-gray-800">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+            How does this connect to…
+          </h3>
+          {picking ? (
+            <div className="rounded-md border border-dashed border-primary-500/60 px-3 py-2 text-xs text-gray-700 dark:text-gray-300">
+              Click any node on the map, or search above.{' '}
+              <button
+                type="button"
+                onClick={onCancelPicking}
+                className="text-primary-500 hover:underline"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <>
+              <ul className="space-y-1.5">
+                {suggestions.map(({ node: dest, steps }) => (
+                  <li key={dest.id}>
+                    <button
+                      type="button"
+                      onClick={() => onPath(dest.id)}
+                      className="flex w-full items-center justify-between gap-2 rounded-md border border-gray-200 px-3 py-2 text-left text-gray-800 hover:border-primary-500 hover:text-primary-600 dark:border-gray-700 dark:text-gray-200 dark:hover:border-primary-400 dark:hover:text-primary-400"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className={`h-2 w-2 shrink-0 rounded-full ${
+                            DOMAIN_BG[DOMAIN_OF[dest.type] ?? 'craft']
+                          }`}
+                        />
+                        <span className="truncate">{dest.label}</span>
+                      </span>
+                      <span className="shrink-0 text-xs text-gray-500">{steps} steps →</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={onStartPicking}
+                className="mt-2 text-xs text-primary-500 hover:underline"
+              >
+                or pick any node on the map
+              </button>
+            </>
+          )}
         </div>
-      </div>
+      )}
     </div>
   )
 }
