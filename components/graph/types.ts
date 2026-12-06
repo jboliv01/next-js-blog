@@ -117,18 +117,25 @@ export const HERO_ROOT_CLASS =
   'relative xl:left-1/2 xl:h-[calc(100svh_-_4.5rem)] xl:max-h-[920px] xl:min-h-[640px] xl:w-screen xl:-translate-x-1/2'
 // Not positioned, so the absolutely positioned canvas resolves against the root.
 export const HERO_INNER_CLASS =
-  'flex flex-col xl:pointer-events-none xl:mx-auto xl:grid xl:h-full xl:max-w-5xl xl:grid-cols-[minmax(0,1fr)_24rem] xl:grid-rows-[auto_minmax(0,1fr)_auto] xl:gap-x-6 xl:gap-y-4 xl:py-6'
+  'flex flex-col xl:pointer-events-none xl:mx-auto xl:grid xl:h-full xl:max-w-5xl xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[auto_minmax(0,1fr)_auto] xl:gap-x-8 xl:gap-y-4 xl:py-6'
 // transform-none at xl: a transform would make the canvas a stacking context and trap its
 // search box under the panel.
 export const HERO_CANVAS_CLASS =
-  'relative left-1/2 h-[55vh] min-h-[360px] w-screen -translate-x-1/2 xl:absolute xl:inset-0 xl:h-auto xl:min-h-0 xl:w-auto xl:transform-none xl:border-t-0'
+  'relative left-1/2 h-[55vh] min-h-[360px] w-screen -translate-x-1/2 xl:absolute xl:inset-0 xl:h-auto xl:min-h-0 xl:w-auto xl:transform-none xl:border-y-0'
 
-// Domain colours as CSS variables (validated palette; see KnowledgeGraph). Put
-// PALETTE_VARS_CLASS on any ancestor to use DOMAIN_BG outside the graph, e.g. chips.
-export const PALETTE_VARS_CLASS =
-  '[--kg-craft:#00b894] [--kg-halo:#f9fafb] [--kg-life:#f47230] [--kg-work:#257de0] dark:[--kg-craft:#00a888] dark:[--kg-halo:#111827] dark:[--kg-life:#e76624] dark:[--kg-work:#338ced]'
+// Domain colors are CSS variables (--kg-work, --kg-craft, --kg-life, --kg-halo) set for the
+// whole page from the active color scheme: see colorSchemes.js and tailwind.config.js.
+// A scheme may also outline a domain (--kg-<domain>-ring), which is how the two-color scheme
+// draws one domain hollow; without it the ring is invisible.
 export const DOMAIN_BG: Record<Domain, string> = {
-  work: 'bg-[var(--kg-work)]',
-  craft: 'bg-[var(--kg-craft)]',
-  life: 'bg-[var(--kg-life)]',
+  work: 'bg-[var(--kg-work)] ring-1 ring-inset ring-[var(--kg-work-ring,transparent)]',
+  craft: 'bg-[var(--kg-craft)] ring-1 ring-inset ring-[var(--kg-craft-ring,transparent)]',
+  life: 'bg-[var(--kg-life)] ring-1 ring-inset ring-[var(--kg-life-ring,transparent)]',
+}
+// The outline of a node on the canvas: the scheme's ring if it has one, else the canvas
+// color, which separates the node from the edges behind it.
+export const DOMAIN_STROKE: Record<Domain, string> = {
+  work: 'var(--kg-work-ring, var(--kg-halo))',
+  craft: 'var(--kg-craft-ring, var(--kg-halo))',
+  life: 'var(--kg-life-ring, var(--kg-halo))',
 }

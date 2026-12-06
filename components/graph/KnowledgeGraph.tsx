@@ -26,8 +26,8 @@ import {
   DOMAIN_BG,
   DOMAIN_LABEL,
   DOMAIN_OF,
+  DOMAIN_STROKE,
   GRAPH_FOCUS_EVENT,
-  PALETTE_VARS_CLASS,
   REL_LABEL,
   TYPE_SINGULAR,
   type Domain,
@@ -47,8 +47,8 @@ const DOMAIN_COLOR: Record<Domain, string> = {
   life: 'var(--kg-life)',
 }
 
-// Shared look of everything laid over the canvas on wide screens (panel, routes bar, map
-// controls): translucent, lightly blurred, hairline border.
+// Shared look of the bars laid over the canvas on wide screens (tours bar, map controls):
+// translucent, lightly blurred, hairline border.
 const GLASS =
   'xl:border-gray-200/80 xl:bg-white/75 xl:shadow-lg xl:shadow-gray-900/5 xl:backdrop-blur-md dark:xl:border-white/10 dark:xl:bg-gray-950/60 dark:xl:shadow-black/30'
 
@@ -61,7 +61,7 @@ const radiusFor = (n: { weight: number }) => 5 + Math.min(11, Math.sqrt(n.weight
 // as buttons with the graph (four at most, so the row stays
 // scannable). Each runs through its stops in order, taking the shortest path between
 // consecutive stops, so routes follow the data; consecutive stops here are all directly
-// connected. `notes` caption a stop in the route panel for this route's story, in place of
+// connected. Labels are a word or two of plain language. `notes` caption a stop in the route panel for this route's story, in place of
 // the edge note. Keep them to a few words: the panel is a signpost, and the detail lives in
 // Experience (routes with `detail` link down to it). Clicking the active route returns to
 // the whole map.
@@ -76,9 +76,9 @@ type Route = {
 const ROUTES: Route[] = [
   {
     id: 'career',
-    label: 'KFC → Yum! → Churchill Downs',
+    label: 'Career path',
     stops: ['kfc', 'power-bi', 'yum-brands', 'ci-cd', 'churchill-downs', 'dbt'],
-    blurb: 'From site reliability at KFC to warehouse releases at Churchill Downs.',
+    blurb: 'KFC to Yum! to Churchill Downs.',
     detail: true,
     notes: {
       kfc: 'Site reliability engineer.',
@@ -91,7 +91,7 @@ const ROUTES: Route[] = [
   },
   {
     id: 'trust',
-    label: 'Source → audit-ready BI',
+    label: 'Data pipeline',
     stops: [
       'aws',
       'snowflake',
@@ -101,7 +101,7 @@ const ROUTES: Route[] = [
       'data-quality',
       'microstrategy',
     ],
-    blurb: 'From a raw feed to a report that auditors rely on.',
+    blurb: 'From a raw feed to a report auditors rely on.',
     detail: true,
     notes: {
       aws: 'Source feeds land in S3.',
@@ -115,9 +115,9 @@ const ROUTES: Route[] = [
   },
   {
     id: 'migration',
-    label: 'Legacy → modern',
+    label: 'Migrations',
     stops: ['domo', 'yum-brands', 'data-migration', 'churchill-downs', 'snowflake'],
-    blurb: 'Five migrations across two jobs.',
+    blurb: 'Five moves from legacy to modern, across two jobs.',
     detail: true,
     notes: {
       domo: 'The BI platform Yum! moved off.',
@@ -131,7 +131,7 @@ const ROUTES: Route[] = [
     id: 'fun',
     label: 'Day job → Elden Ring',
     stops: ['churchill-downs', 'elden-ring'],
-    blurb: 'From my day job to Elden Ring, by way of data modeling and two books.',
+    blurb: 'By way of data modeling and two books.',
   },
 ]
 
@@ -939,7 +939,9 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                   }`}
                 />
                 <span className="flex-1 truncate text-gray-900 dark:text-gray-100">{n.label}</span>
-                <span className="text-xs text-gray-500">{TYPE_SINGULAR[n.type]}</span>
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                  {TYPE_SINGULAR[n.type]}
+                </span>
               </button>
             </li>
           ))}
@@ -1003,15 +1005,12 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   }
 
   return (
-    <div
-      className={`${PALETTE_VARS_CLASS} ${HERO_ROOT_CLASS}`}
-      data-palette="#257de0,#f47230,#00b894"
-    >
+    <div className={HERO_ROOT_CLASS}>
       <div className={HERO_INNER_CLASS}>
         {intro && (
           <div
             ref={introRef}
-            className="relative z-10 order-1 xl:order-none xl:col-start-1 xl:row-start-1 xl:max-w-xl [&_a]:pointer-events-auto"
+            className="relative z-10 order-1 xl:order-none xl:col-start-1 xl:row-start-1 [&_a]:pointer-events-auto"
           >
             {/* A soft patch of the canvas color, so the text stays readable over the map */}
             <div
@@ -1074,7 +1073,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
               pickingFrom ? 'cursor-crosshair' : ''
             }`}
             role="img"
-            aria-label="Interactive knowledge graph. Use the list below the graph to browse the same data."
+            aria-label="Interactive knowledge graph of my work, tools and interests. The sections below cover the same ground in text."
             onClick={() => (pickingFrom ? setPickingFrom(null) : selectNode(null))}
           >
             <g transform={transform.toString()}>
@@ -1150,11 +1149,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                           r={r}
                           fill={DOMAIN_COLOR[d]}
                           strokeWidth={ringed ? 3 : 2}
-                          className={
-                            ringed
-                              ? 'stroke-gray-900 dark:stroke-white'
-                              : 'stroke-gray-50 dark:stroke-gray-900'
-                          }
+                          className={ringed ? 'stroke-gray-900 dark:stroke-white' : undefined}
+                          style={ringed ? undefined : { stroke: DOMAIN_STROKE[d] }}
                         />
                         {side && (
                           <text
@@ -1174,7 +1170,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
             </g>
           </svg>
           {!laidOut && (
-            <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-500">
+            <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-500 dark:text-gray-400">
               Laying out the graph…
             </div>
           )}
@@ -1216,12 +1212,18 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
           )}
         </div>
 
-        {/* Side panel: below the canvas when stacked, a floating card on wide screens */}
+        {/* Side panel: a card below the canvas when stacked. On wide screens it has no card:
+            it sits on the map behind a hairline on its left, over a soft patch of the canvas
+            color that keeps the text readable. */}
         <aside
           ref={panelRef}
-          className={`pointer-events-auto relative z-10 order-4 mt-4 flex min-h-0 flex-col rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950 xl:order-none xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:max-h-full xl:self-start xl:rounded-2xl ${GLASS}`}
+          className="pointer-events-auto relative z-10 order-4 mt-4 flex min-h-0 flex-col rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950 xl:order-none xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:max-h-full xl:self-start xl:rounded-none xl:border-0 xl:border-l xl:border-gray-300 xl:bg-transparent xl:pl-8 dark:xl:border-gray-700 dark:xl:bg-transparent"
         >
-          <div className="flex-1 overflow-y-auto p-4 text-sm xl:p-6">
+          <div
+            aria-hidden
+            className="absolute -inset-y-6 -right-8 left-0 -z-10 hidden bg-gray-50/80 blur-2xl dark:bg-gray-900/80 xl:block"
+          />
+          <div className="flex-1 overflow-y-auto p-4 text-sm xl:p-0 xl:pb-5 xl:pt-1">
             {path && selected ? (
               <PathView
                 path={path}
@@ -1268,7 +1270,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
             )}
           </div>
           {/* What the colors mean; each one also hides or shows its family (wide screens) */}
-          <div className="hidden shrink-0 border-t border-gray-200/80 px-6 py-3 dark:border-white/10 xl:block">
+          <div className="hidden shrink-0 border-t border-gray-300 py-3 dark:border-gray-700 xl:block">
             {legend('flex items-center justify-between gap-3', true)}
           </div>
         </aside>
@@ -1287,7 +1289,7 @@ function Intro({ graph }: { graph: Graph }) {
         {graph.stats.links} connections. Click any node to see how it ties into the rest, or take
         one of the tours. Bigger circles have more connections (blog posts don't count toward size).
       </p>
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-gray-500 dark:text-gray-400">
         Built from YAML in the site repo and tested like a dbt project on every deploy. The raw data
         is at{' '}
         <Link href="/graph.json" className="text-primary-500 hover:underline">
@@ -1355,7 +1357,7 @@ function NodeView({
       )}
       <div>
         <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-gray-500">
+          <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
             <span className={`h-2.5 w-2.5 rounded-full ${DOMAIN_BG[d]}`} />
             {TYPE_SINGULAR[node.type] ?? node.type}
           </div>
@@ -1388,7 +1390,7 @@ function NodeView({
 
       {connections.map(([rel, items]) => (
         <div key={rel}>
-          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             {rel}
           </h3>
           <ul className="space-y-1">
@@ -1440,7 +1442,7 @@ function NodeView({
 
       {(suggestions.length > 0 || picking) && (
         <div className="border-t border-gray-200 pt-3 dark:border-gray-800">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             How does this connect to…
           </h3>
           {picking ? (
@@ -1476,7 +1478,9 @@ function NodeView({
                         />
                         <span className="truncate">{dest.label}</span>
                       </span>
-                      <span className="shrink-0 text-xs text-gray-500">{steps} steps →</span>
+                      <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400">
+                        {steps} steps →
+                      </span>
                     </button>
                   </li>
                 ))}

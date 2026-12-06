@@ -99,7 +99,7 @@ export default function Experience({ graph }: { graph: Graph | null }) {
 
       <dl className="mt-10 grid gap-6 text-sm sm:grid-cols-2">
         <div>
-          <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+          <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Education
           </dt>
           <dd className="text-gray-700 dark:text-gray-300">
@@ -110,7 +110,7 @@ export default function Experience({ graph }: { graph: Graph | null }) {
           </dd>
         </div>
         <div>
-          <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+          <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             Certifications
           </dt>
           {certifications.map((c) => (

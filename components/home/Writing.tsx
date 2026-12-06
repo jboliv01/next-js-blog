@@ -18,7 +18,8 @@ const titleClass =
 
 // A short list of published posts. The blog itself still lives at /blog.
 export default function Writing({ posts, max = 6 }: { posts: Post[]; max?: number }) {
-  if (posts.length === 0) return <p className="text-gray-500">Nothing published yet.</p>
+  if (posts.length === 0)
+    return <p className="text-gray-500 dark:text-gray-400">Nothing published yet.</p>
 
   // Newest first; a series takes the place of its newest part.
   type Row = { post: Post } | { series: string; parts: Post[] }

@@ -22,7 +22,7 @@ export default function Home() {
   return (
     <>
       {/* The first screen: who this is, laid over the map of how it all connects. */}
-      <section id="graph" aria-label="Knowledge graph" className="pb-10">
+      <section id="graph" aria-label="Knowledge graph" className="pb-10 xl:pb-0">
         <GraphSection graph={graph} intro={<Intro author={author} />} />
       </section>
 
@@ -57,7 +57,7 @@ export default function Home() {
           {author.email && (
             <a
               href={`mailto:${author.email}`}
-              className="inline-flex shrink-0 items-center justify-center rounded-md bg-primary-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-600"
+              className="inline-flex shrink-0 items-center justify-center rounded-md bg-primary-500 px-4 py-2 text-sm font-medium text-on-primary transition-colors hover:bg-primary-600"
             >
               Email me
             </a>
