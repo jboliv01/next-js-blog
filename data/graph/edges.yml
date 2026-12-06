@@ -73,6 +73,11 @@
 - azure-data-factory enables orchestration
 - azure-devops enables ci-cd
 - data-observability related data-quality | Observability is how you notice when quality slips
+
+# How data moves at Churchill Downs (the "Raw data → exec reports" route)
+- aws related snowflake | Source feeds land in S3 and load into Snowflake
+- snowflake related dbt | dbt builds the warehouse's 3,800+ models in Snowflake
+- dbt related microstrategy | MicroStrategy reports read the dbt models
 - bigquery related gcp | BigQuery is GCP's data warehouse
 - motherduck related duckdb | MotherDuck is DuckDB in the cloud
 - dimensional-modeling related data-warehousing | The design method behind most warehouses

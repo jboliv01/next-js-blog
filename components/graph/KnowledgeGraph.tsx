@@ -16,7 +16,7 @@ import {
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import 'd3-transition'
-import { Maximize2, Minus, Plus } from 'lucide-react'
+import { Maximize2, Minus, Plus, Search, X } from 'lucide-react'
 import Link from '@/components/Link'
 import {
   CANVAS_HEIGHT_CLASS,
@@ -27,7 +27,6 @@ import {
   PALETTE_VARS_CLASS,
   PANEL_MAX_HEIGHT_CLASS,
   REL_LABEL,
-  TYPE_LABEL,
   TYPE_SINGULAR,
   type Domain,
   type GraphFocusDetail,
@@ -45,11 +44,15 @@ const DOMAIN_COLOR: Record<Domain, string> = {
   life: 'var(--kg-life)',
 }
 
+// Legend labels on phones, short enough to keep the legend to one row.
+const LEGEND_SHORT: Record<Domain, string> = { work: 'Work', craft: 'Tech', life: 'Off the clock' }
+
 const radiusFor = (n: GraphNode) => 5 + Math.min(11, Math.sqrt(n.degree) * 2.2)
 
-// Curated routes, shown as buttons above the canvas. Each runs through its stops in order,
-// taking the shortest path between consecutive stops, so routes follow the data.
-// Two are for hiring managers (career and stack); the last is the icebreaker.
+// Curated routes, shown as buttons above the canvas (four at most, so the row stays
+// scannable). Each runs through its stops in order, taking the shortest path between
+// consecutive stops, so routes follow the data. Clicking the active one returns to the
+// whole map.
 type Route = { id: string; label: string; stops: string[]; blurb: string }
 const ROUTES: Route[] = [
   {
@@ -60,18 +63,25 @@ const ROUTES: Route[] = [
       'My career so far, through the tools and practices that carried from one job to the next.',
   },
   {
-    id: 'stack',
-    label: 'My data stack',
-    stops: ['snowflake', 'churchill-downs', 'datadog', 'data-observability', 'data-quality', 'dbt'],
+    id: 'pipeline',
+    label: 'Raw data → exec reports',
+    stops: ['aws', 'snowflake', 'dbt', 'microstrategy'],
     blurb:
-      'What I work with day to day: a Snowflake warehouse built with dbt, with Datadog alerting when data is late or incomplete.',
+      'How data moves through the warehouse I release at Churchill Downs: from S3 into Snowflake, modeled in dbt, and out to MicroStrategy reports.',
+  },
+  {
+    id: 'learning',
+    label: 'Course → side project → day job',
+    stops: ['de-zc-w4', 'nyc-taxi-analytics', 'dbt', 'churchill-downs'],
+    blurb:
+      'dbt runs through all three: my Zoomcamp notes, the NYC taxi warehouse, and my job today.',
   },
   {
     id: 'fun',
     label: 'Day job → Elden Ring',
     stops: ['churchill-downs', 'elden-ring'],
     blurb:
-      'How my day job connects to Elden Ring, by way of data modeling and two books. Click any stop to explore.',
+      'How my work at Churchill Downs connects to Elden Ring, by way of data modeling and two books.',
   },
 ]
 
@@ -215,6 +225,16 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
   const pathTarget = stops ? stops[stops.length - 1] : ''
   // The opening path is laid out along the canvas (see the force layout).
   const initialPath = useRef(path)
+  const stopsRef = useRef(stops)
+  stopsRef.current = stops
+  // The route a visitor left by clicking one of its stops, for the "Back to" link.
+  const [returnTo, setReturnTo] = useState<string[] | null>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  // Opening search is always a deliberate click, so move focus straight into the box.
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus()
+  }, [searchOpen])
   const [wheelHint, setWheelHint] = useState(false)
   const wheelHintTimer = useRef<ReturnType<typeof setTimeout>>()
   // While set, the next node clicked (on the map or in search) becomes the path's destination.
@@ -278,10 +298,13 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
       const maxX = Math.max(...xs) + 40
       const minY = Math.min(...ys) - 40
       const maxY = Math.max(...ys) + 40
+      // Keep clear of the legend along the top edge.
+      const top = 36
+      const h = size.h - top
       // Cap below 1.6, where every label appears, so a tight route stays readable.
-      const k = Math.min(1.5, 0.95 / Math.max((maxX - minX) / size.w, (maxY - minY) / size.h))
+      const k = Math.min(1.5, 0.95 / Math.max((maxX - minX) / size.w, (maxY - minY) / h))
       const t = zoomIdentity
-        .translate(size.w / 2, size.h / 2)
+        .translate(size.w / 2, top + h / 2)
         .scale(k)
         .translate(-(minX + maxX) / 2, -(minY + maxY) / 2)
       const sel = select(svg)
@@ -447,8 +470,12 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     (id: string | null, pan = false) => {
       setSelectedId(id)
       setPath(null)
+      // Read the route now: by the time the updater runs, stops has been cleared below.
+      const leaving = stopsRef.current
+      setReturnTo((prev) => (id ? leaving ?? prev : null))
       setStops(null)
       setQuery('')
+      setSearchOpen(false)
       setPickingFrom(null)
       syncUrl({ node: id })
       if (id && pan) centerOn(id)
@@ -465,7 +492,9 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
       setSelectedId(via[0])
       setPath(p)
       setStops(via)
+      setReturnTo(null)
       setQuery('')
+      setSearchOpen(false)
       setPickingFrom(null)
       syncUrl({ path: via.join(',') })
       if (p) {
@@ -618,14 +647,39 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     [selected, nodes, adjacency]
   )
 
-  const activeRoute =
-    path && stops ? ROUTES.find((r) => r.stops.join(',') === stops.join(',')) : undefined
+  const routeFor = (via: string[] | null) =>
+    via ? ROUTES.find((r) => r.stops.join(',') === via.join(',')) : undefined
+  const activeRoute = path ? routeFor(stops) : undefined
+  const routeName = (via: string[]) =>
+    routeFor(via)?.label ?? `${byId.get(via[0])?.label} → ${byId.get(via[via.length - 1])?.label}`
+
+  // The whole map again: no route, no selection, every type shown.
+  const showOverview = () => {
+    selectNode(null)
+    setActiveTypes(new Set(allTypes))
+    fit(true)
+  }
+
+  // The legend doubles as a filter: one toggle per color family.
+  const domains = Object.keys(DOMAIN_LABEL) as Domain[]
+  const typesOf = (d: Domain) => allTypes.filter((t) => (DOMAIN_OF[t] ?? 'craft') === d)
+  const domainOn = (d: Domain) => typesOf(d).some((t) => activeTypes.has(t))
+  const toggleDomain = (d: Domain) =>
+    setActiveTypes((prev) => {
+      const next = new Set(prev)
+      const on = typesOf(d).some((t) => prev.has(t))
+      for (const t of typesOf(d)) {
+        if (on) next.delete(t)
+        else next.add(t)
+      }
+      return next
+    })
 
   const laidOut = tick > 0
 
   return (
     <div className={PALETTE_VARS_CLASS} data-palette="#257de0,#f47230,#00b894">
-      {/* Curated routes: actions, so square-cornered, unlike the round filter toggles */}
+      {/* Curated routes: actions, so square-cornered, unlike the round legend toggles */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
           Follow a route
@@ -637,7 +691,8 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
               key={r.id}
               type="button"
               aria-pressed={on}
-              onClick={() => showRoute(r.stops)}
+              title={on ? 'Back to the whole map' : undefined}
+              onClick={() => (on ? showOverview() : showRoute(r.stops))}
               className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
                 on
                   ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900'
@@ -648,53 +703,6 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
             </button>
           )
         })}
-      </div>
-
-      {/* Filters: one row above the canvas */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {allTypes.map((t) => {
-          const on = activeTypes.has(t)
-          const d = DOMAIN_OF[t] ?? 'craft'
-          return (
-            <button
-              key={t}
-              type="button"
-              aria-pressed={on}
-              onClick={() =>
-                setActiveTypes((prev) => {
-                  const next = new Set(prev)
-                  if (next.has(t)) next.delete(t)
-                  else next.add(t)
-                  return next
-                })
-              }
-              className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
-                on
-                  ? 'border-gray-300 bg-white text-gray-800 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100'
-                  : 'border-transparent bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-500'
-              }`}
-            >
-              <span
-                className={`inline-block h-2 w-2 rounded-full ${DOMAIN_BG[d]} ${
-                  on ? '' : 'opacity-30'
-                }`}
-              />
-              {TYPE_LABEL[t] ?? t}
-              <span className="text-gray-400">{graph.stats.byType[t]}</span>
-            </button>
-          )
-        })}
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTypes(new Set(allTypes))
-            selectNode(null)
-            fit(true)
-          }}
-          className="ml-auto text-xs text-gray-500 underline-offset-2 hover:underline dark:text-gray-400"
-        >
-          Reset view
-        </button>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -741,6 +749,8 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                     const d = DOMAIN_OF[n.type] ?? 'craft'
                     const emphasised =
                       n.id === selectedId || (pathSet?.has(n.id) ?? false) || n.id === hoverId
+                    // Ring both ends of a route (the start is also the selection).
+                    const ringed = n.id === selectedId || (!!path && n.id === path[path.length - 1])
                     const showLabel =
                       emphasised ||
                       transform.k > 1.6 ||
@@ -769,9 +779,9 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                         <circle
                           r={r}
                           fill={DOMAIN_COLOR[d]}
-                          strokeWidth={n.id === selectedId ? 3 : 2}
+                          strokeWidth={ringed ? 3 : 2}
                           className={
-                            n.id === selectedId
+                            ringed
                               ? 'stroke-gray-900 dark:stroke-white'
                               : 'stroke-gray-50 dark:stroke-gray-900'
                           }
@@ -785,7 +795,9 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                             stroke="var(--kg-halo)"
                             strokeWidth={3}
                           >
-                            {n.label.length > 26 ? `${n.label.slice(0, 24)}…` : n.label}
+                            {emphasised || n.label.length <= 26
+                              ? n.label
+                              : `${n.label.slice(0, 24)}…`}
                           </text>
                         )}
                       </g>
@@ -798,10 +810,99 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
               Laying out the graph…
             </div>
           )}
+          {/* Legend, top left; it doubles as a filter by color family */}
+          {!searchOpen && (
+            <div className="absolute left-2 top-2 flex max-w-[calc(100%_-_3.5rem)] flex-wrap gap-1">
+              {domains.map((d) => {
+                const on = domainOn(d)
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={on}
+                    title={
+                      on
+                        ? `Hide ${DOMAIN_LABEL[d].toLowerCase()}`
+                        : `Show ${DOMAIN_LABEL[d].toLowerCase()}`
+                    }
+                    onClick={() => toggleDomain(d)}
+                    className={`flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm transition ${
+                      on
+                        ? 'border-gray-200 bg-white/80 text-gray-700 dark:border-gray-700 dark:bg-gray-950/70 dark:text-gray-200'
+                        : 'border-transparent bg-white/50 text-gray-400 line-through dark:bg-gray-950/40 dark:text-gray-500'
+                    }`}
+                  >
+                    <span
+                      aria-hidden
+                      className={`h-2 w-2 rounded-full ${DOMAIN_BG[d]} ${on ? '' : 'opacity-30'}`}
+                    />
+                    <span className="sm:hidden">{LEGEND_SHORT[d]}</span>
+                    <span className="hidden sm:inline">{DOMAIN_LABEL[d]}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Search, opened from the magnifier in the controls */}
+          {searchOpen && (
+            <div className="absolute left-2 right-12 top-2 z-10">
+              <label className="sr-only" htmlFor="kg-search">
+                Search the graph
+              </label>
+              <input
+                id="kg-search"
+                type="search"
+                ref={searchInputRef}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setQuery('')
+                    setSearchOpen(false)
+                  }
+                }}
+                placeholder={
+                  pickingFrom
+                    ? 'Connect to… (dbt, Hades, Snowflake)'
+                    : 'Search: dbt, Hades, Snowflake…'
+                }
+                className="w-full rounded-md border-gray-300 bg-white text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100"
+              />
+              {results.length > 0 && (
+                <ul className="mt-1 max-h-64 divide-y divide-gray-100 overflow-y-auto rounded-md border border-gray-200 bg-white text-sm shadow-sm dark:divide-gray-800 dark:border-gray-700 dark:bg-gray-950">
+                  {results.map((n) => (
+                    <li key={n.id}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          pickingFrom && n.id !== pickingFrom
+                            ? showPath(pickingFrom, n.id)
+                            : selectNode(n.id, true)
+                        }
+                        className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-900"
+                      >
+                        <span
+                          className={`h-2 w-2 shrink-0 rounded-full ${
+                            DOMAIN_BG[DOMAIN_OF[n.type] ?? 'craft']
+                          }`}
+                        />
+                        <span className="flex-1 truncate text-gray-900 dark:text-gray-100">
+                          {n.label}
+                        </span>
+                        <span className="text-xs text-gray-500">{TYPE_SINGULAR[n.type]}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
           {pickingFrom && (
             <div
               role="status"
-              className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-gray-900/90 px-3 py-1 text-xs text-white dark:bg-white/90 dark:text-gray-900"
+              className="pointer-events-none absolute bottom-2 left-1/2 max-w-[calc(100%_-_1rem)] -translate-x-1/2 truncate whitespace-nowrap rounded-full bg-gray-900/90 px-3 py-1 text-xs text-white dark:bg-white/90 dark:text-gray-900"
             >
               Click a node to connect it to {byId.get(pickingFrom)?.label} · Esc to cancel
             </div>
@@ -816,6 +917,14 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
           )}
           <div className="absolute right-2 top-2 flex flex-col overflow-hidden rounded-md border border-gray-200 bg-white/90 text-gray-700 shadow-sm dark:border-gray-700 dark:bg-gray-950/90 dark:text-gray-200">
             {[
+              {
+                label: searchOpen ? 'Close search' : 'Search the graph',
+                icon: searchOpen ? X : Search,
+                onClick: () => {
+                  setQuery('')
+                  setSearchOpen((o) => !o)
+                },
+              },
               { label: 'Zoom in', icon: Plus, onClick: () => zoomBy(1.5) },
               { label: 'Zoom out', icon: Minus, onClick: () => zoomBy(1 / 1.5) },
               {
@@ -836,74 +945,31 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
               </button>
             ))}
           </div>
-          <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-gray-500 dark:text-gray-400">
-            <span className="[@media(pointer:coarse)]:hidden">
-              Ctrl/⌘ + scroll to zoom · drag to pan · click a node
-            </span>
-            <span className="hidden [@media(pointer:coarse)]:inline">
-              Two fingers to pan and zoom · tap a node
-            </span>
-          </div>
+          {!pickingFrom && (
+            <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-gray-500 dark:text-gray-400">
+              <span className="[@media(pointer:coarse)]:hidden">
+                Ctrl/⌘ + scroll to zoom · drag to pan
+              </span>
+              <span className="hidden [@media(pointer:coarse)]:inline">
+                Two fingers to pan and zoom
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Side panel */}
         <aside
           className={`flex ${PANEL_MAX_HEIGHT_CLASS} flex-col rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950`}
         >
-          <div className="border-b border-gray-200 p-3 dark:border-gray-800">
-            <label className="sr-only" htmlFor="kg-search">
-              Search the graph
-            </label>
-            <input
-              id="kg-search"
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search: dbt, Hades, Snowflake…"
-              className="w-full rounded-md border-gray-300 bg-white text-sm focus:border-primary-500 focus:ring-primary-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-            />
-            {results.length > 0 && (
-              <ul className="mt-2 divide-y divide-gray-100 rounded-md border border-gray-200 text-sm dark:divide-gray-800 dark:border-gray-700">
-                {results.map((n) => (
-                  <li key={n.id}>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        pickingFrom && n.id !== pickingFrom
-                          ? showPath(pickingFrom, n.id)
-                          : selectNode(n.id, true)
-                      }
-                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-900"
-                    >
-                      <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${
-                          DOMAIN_BG[DOMAIN_OF[n.type] ?? 'craft']
-                        }`}
-                      />
-                      <span className="flex-1 truncate text-gray-900 dark:text-gray-100">
-                        {n.label}
-                      </span>
-                      <span className="text-xs text-gray-500">{TYPE_SINGULAR[n.type]}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
           <div className="flex-1 overflow-y-auto p-4 text-sm">
             {path && selected ? (
               <PathView
                 path={path}
                 byId={byId}
                 adjacency={adjacency}
-                hint={activeRoute?.blurb}
+                route={activeRoute}
                 onPick={(id) => selectNode(id, true)}
-                onClose={() => {
-                  setPath(null)
-                  setStops(null)
-                  syncUrl({ node: selectedId })
-                }}
+                onHover={setHoverId}
               />
             ) : path === null && pathTarget && selected ? (
               <div className="space-y-3">
@@ -929,7 +995,13 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                 onPath={(to) => showPath(selected.id, to)}
                 onStartPicking={() => startPicking(selected.id)}
                 onCancelPicking={() => setPickingFrom(null)}
+                onSearch={() => setSearchOpen(true)}
                 onClose={() => selectNode(null)}
+                backTo={
+                  returnTo
+                    ? { label: routeName(returnTo), onClick: () => showRoute(returnTo) }
+                    : undefined
+                }
               />
             ) : (
               <Intro graph={graph} />
@@ -949,20 +1021,8 @@ function Intro({ graph }: { graph: Graph }) {
       <p className="text-gray-700 dark:text-gray-300">
         A map of what I work with and what I care about: {graph.stats.nodes} things,{' '}
         {graph.stats.links} connections. Click any node to see how it ties into the rest, or follow
-        one of the routes above.
+        one of the routes above. Bigger circles have more connections.
       </p>
-      <div>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Color</h3>
-        <ul className="space-y-1.5">
-          {(Object.keys(DOMAIN_LABEL) as Domain[]).map((d) => (
-            <li key={d} className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-              <span className={`h-3 w-3 rounded-full ${DOMAIN_BG[d]}`} />
-              {DOMAIN_LABEL[d]}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 text-xs text-gray-500">Bigger circles have more connections.</p>
-      </div>
       <p className="text-xs text-gray-500">
         Built from YAML in the site repo and tested like a dbt project on every deploy. The raw data
         is at{' '}
@@ -984,7 +1044,9 @@ function NodeView({
   onPath,
   onStartPicking,
   onCancelPicking,
+  onSearch,
   onClose,
+  backTo,
 }: {
   node: GraphNode
   connections: [string, { node: GraphNode; note?: string }[]][]
@@ -994,7 +1056,9 @@ function NodeView({
   onPath: (to: string) => void
   onStartPicking: () => void
   onCancelPicking: () => void
+  onSearch: () => void
   onClose: () => void
+  backTo?: { label: string; onClick: () => void }
 }) {
   const d = DOMAIN_OF[node.type] ?? 'craft'
   const meta = [
@@ -1016,6 +1080,15 @@ function NodeView({
 
   return (
     <div className="space-y-4">
+      {backTo && (
+        <button
+          type="button"
+          onClick={backTo.onClick}
+          className="-mt-1 text-xs font-medium text-primary-500 hover:underline dark:text-primary-400"
+        >
+          ← Back to {backTo.label}
+        </button>
+      )}
       <div>
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-gray-500">
@@ -1082,7 +1155,11 @@ function NodeView({
           </h3>
           {picking ? (
             <div className="rounded-md border border-dashed border-primary-500/60 px-3 py-2 text-xs text-gray-700 dark:text-gray-300">
-              Click any node on the map, or search above.{' '}
+              Click any node on the map, or{' '}
+              <button type="button" onClick={onSearch} className="text-primary-500 hover:underline">
+                search
+              </button>
+              .{' '}
               <button
                 type="button"
                 onClick={onCancelPicking}
@@ -1133,16 +1210,16 @@ function PathView({
   path,
   byId,
   adjacency,
-  hint,
+  route,
   onPick,
-  onClose,
+  onHover,
 }: {
   path: string[]
-  hint?: string
+  route?: Route
   byId: Map<string, GraphNode>
   adjacency: Map<string, (GraphLink & { sourceNode: GraphNode; targetNode: GraphNode })[]>
   onPick: (id: string) => void
-  onClose: () => void
+  onHover: (id: string | null) => void
 }) {
   const hops = path.map((id, i) => {
     if (i === 0) return { id, rel: null as string | null, note: undefined as string | undefined }
@@ -1157,24 +1234,20 @@ function PathView({
   const last = byId.get(path[path.length - 1])
   return (
     <div className="space-y-3">
-      {hint && (
-        <p className="rounded-md border border-primary-500/40 bg-primary-500/10 px-3 py-2 text-xs text-gray-700 dark:text-gray-200">
-          {hint}
-        </p>
-      )}
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-gray-700 dark:text-gray-300">
-          <strong>{first?.label}</strong> to <strong>{last?.label}</strong> in {path.length - 1}{' '}
-          steps.
-        </p>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close path"
-          className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-        >
-          ×
-        </button>
+      <div>
+        <h2 className="text-base font-bold leading-snug text-gray-900 dark:text-gray-100">
+          {route ? (
+            route.label
+          ) : (
+            <>
+              {first?.label} → {last?.label}
+            </>
+          )}{' '}
+          <span className="text-sm font-normal text-gray-500 dark:text-gray-400">
+            ({path.length - 1} steps)
+          </span>
+        </h2>
+        {route && <p className="mt-1 text-gray-600 dark:text-gray-300">{route.blurb}</p>}
       </div>
       <ol className="space-y-1">
         {hops.map((h, i) => {
@@ -1193,7 +1266,11 @@ function PathView({
               <button
                 type="button"
                 onClick={() => onPick(h.id)}
-                className="font-medium text-gray-900 hover:text-primary-600 dark:text-gray-100 dark:hover:text-primary-400"
+                onMouseEnter={() => onHover(h.id)}
+                onMouseLeave={() => onHover(null)}
+                onFocus={() => onHover(h.id)}
+                onBlur={() => onHover(null)}
+                className="font-medium text-gray-900 underline-offset-2 hover:text-primary-600 hover:underline dark:text-gray-100 dark:hover:text-primary-400"
               >
                 {n.label}
               </button>
