@@ -8,6 +8,7 @@ export type GraphNode = {
   url?: string
   repo?: string
   author?: string
+  artist?: string
   status?: string
   role?: string
   year?: number
@@ -52,6 +53,8 @@ export const DOMAIN_OF: Record<string, Domain> = {
   concept: 'craft',
   book: 'life',
   game: 'life',
+  album: 'life',
+  artist: 'life',
   interest: 'life',
   theme: 'life',
 }
@@ -70,6 +73,8 @@ export const TYPE_LABEL: Record<string, string> = {
   concept: 'Concepts',
   book: 'Books',
   game: 'Games',
+  album: 'Albums',
+  artist: 'Artists',
   interest: 'Interests',
   theme: 'Themes',
 }
@@ -82,6 +87,8 @@ export const TYPE_SINGULAR: Record<string, string> = {
   concept: 'Concept',
   book: 'Book',
   game: 'Game',
+  album: 'Album',
+  artist: 'Artist',
   interest: 'Interest',
   theme: 'Theme',
 }

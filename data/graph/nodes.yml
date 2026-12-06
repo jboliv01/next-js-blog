@@ -85,9 +85,21 @@ game:
   - { id: baldurs-gate-3, label: "Baldur's Gate 3", status: favorite }
   - { id: ffxiv, label: Final Fantasy XIV, status: favorite }
 
+album:
+  - { id: manning-fireworks, label: Manning Fireworks, artist: MJ Lenderman }
+  - { id: skinty-fia, label: Skinty Fia, artist: Fontaines D.C. }
+  - { id: 22-a-million, label: '22, A Million', artist: Bon Iver }
+  - { id: two-star-dream-police, label: Two Star & the Dream Police, artist: Mk.gee }
+  - { id: i-want-to-disappear, label: I Want to Disappear, artist: The Story So Far }
+  - { id: cuttin-grass, label: "Cuttin' Grass", artist: Sturgill Simpson }
+
+artist:
+  - { id: pinegrove, label: Pinegrove }
+
 interest:
   - { id: reading, label: Reading }
   - { id: video-games, label: Video Games }
+  - { id: music, label: Music }
   - { id: cooking, label: Cooking }
   - { id: weightlifting, label: Weightlifting }
   - { id: vinyl, label: Vinyl Collecting }
@@ -95,3 +107,4 @@ interest:
 
 theme:
   - { id: greek-mythology, label: Greek Mythology }
+  - { id: alt-country, label: Alt-country }

@@ -1,6 +1,7 @@
 import type { Authors } from 'contentlayer/generated'
 import Image from '@/components/Image'
 import Link from '@/components/Link'
+import { INTRO_NAME_ID } from '@/components/HeaderWordmark'
 import SocialIcon from '@/components/social-icons'
 
 type Props = { author: Authors }
@@ -15,14 +16,17 @@ export default function Intro({ author }: Props) {
         <Image
           src={avatar}
           alt={`Portrait of ${name}`}
-          width={128}
-          height={128}
+          width={144}
+          height={144}
           priority
-          className="h-24 w-24 shrink-0 rounded-full object-cover sm:h-32 sm:w-32 xl:h-24 xl:w-24"
+          className="h-28 w-28 shrink-0 rounded-full object-cover sm:h-36 sm:w-36 xl:h-28 xl:w-28"
         />
       )}
       <div className="space-y-3">
-        <h1 className="text-4xl font-extrabold tracking-tight text-gray-900 dark:text-gray-100 sm:text-5xl xl:text-4xl">
+        <h1
+          id={INTRO_NAME_ID}
+          className="text-4xl font-extrabold tracking-tight text-gray-900 dark:text-gray-100 sm:text-5xl xl:text-4xl"
+        >
           {name}
         </h1>
         {occupation && (

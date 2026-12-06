@@ -13,7 +13,11 @@ export default function OffTheClock({ graph }: { graph: Graph | null }) {
     ...new Set(of('book', (n) => n.status === 'read' && !!n.year).map((n) => n.year!)),
   ].sort((a, b) => b - a)
   const games = of('game')
-  const interests = of('interest', (n) => n.id !== 'reading' && n.id !== 'video-games')
+  const music = [...of('album'), ...of('artist')]
+  const interests = of(
+    'interest',
+    (n) => n.id !== 'reading' && n.id !== 'video-games' && n.id !== 'music'
+  )
 
   const groups: { title: string; items: GraphNode[] }[] = [
     { title: 'Currently reading', items: reading },
@@ -22,6 +26,7 @@ export default function OffTheClock({ graph }: { graph: Graph | null }) {
       items: of('book', (n) => n.status === 'read' && n.year === y),
     })),
     { title: 'Favorite games', items: games },
+    { title: 'Favorite music', items: music },
     { title: 'Also', items: interests },
   ].filter((g) => g.items.length > 0)
 
@@ -42,8 +47,11 @@ export default function OffTheClock({ graph }: { graph: Graph | null }) {
                   <span aria-hidden className={`h-2 w-2 rounded-full ${DOMAIN_BG.life}`} />
                   <span>
                     {n.label}
-                    {n.author && (
-                      <span className="text-gray-500 dark:text-gray-400"> · {n.author}</span>
+                    {(n.author ?? n.artist) && (
+                      <span className="text-gray-500 dark:text-gray-400">
+                        {' '}
+                        · {n.author ?? n.artist}
+                      </span>
                     )}
                   </span>
                 </GraphLink>
