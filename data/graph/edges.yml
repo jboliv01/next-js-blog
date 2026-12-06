@@ -87,6 +87,8 @@
 - aws related snowflake | Source feeds land in S3 and load into Snowflake
 - snowflake related dbt | dbt builds the warehouse's 3,800+ models in Snowflake
 - dbt related microstrategy | MicroStrategy reports read the dbt models
+- datadog related dbt | Datadog alerts on late or incomplete data from dbt runs
+- data-quality related microstrategy | Validated, corrected reports for executives and revenue auditors
 - bigquery related gcp | BigQuery is GCP's data warehouse
 - motherduck related duckdb | MotherDuck is DuckDB in the cloud
 - dimensional-modeling related data-warehousing | The design method behind most warehouses

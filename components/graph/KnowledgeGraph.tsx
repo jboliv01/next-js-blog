@@ -53,30 +53,78 @@ const radiusFor = (n: { weight: number }) => 5 + Math.min(11, Math.sqrt(n.weight
 
 // Curated routes, shown as buttons above the canvas (four at most, so the row stays
 // scannable). Each runs through its stops in order, taking the shortest path between
-// consecutive stops, so routes follow the data. Clicking the active one returns to the
-// whole map.
-type Route = { id: string; label: string; stops: string[]; blurb: string }
+// consecutive stops, so routes follow the data; consecutive stops here are all directly
+// connected. `notes` caption a stop in the route panel for this route's story, in place of
+// the edge note. Clicking the active route returns to the whole map.
+type Route = {
+  id: string
+  label: string
+  stops: string[]
+  blurb: string
+  notes?: Record<string, string>
+}
 const ROUTES: Route[] = [
   {
     id: 'career',
     label: 'KFC → Yum! → Churchill Downs',
-    stops: ['kfc', 'power-bi', 'yum-brands', 'azure-devops', 'ci-cd', 'churchill-downs'],
+    stops: ['kfc', 'power-bi', 'yum-brands', 'ci-cd', 'churchill-downs', 'dbt'],
     blurb:
-      'My career so far, through the tools and practices that carried from one job to the next.',
+      'From site reliability engineering at KFC to owning warehouse releases at Churchill Downs, by way of BI and CI/CD at Yum!.',
+    notes: {
+      kfc: 'Intern, then site reliability engineer: a help desk scorecard for the network operations center, and an upgrade tracked across 3,800+ restaurants.',
+      'power-bi':
+        'The thread between the two jobs: multi-source dashboards at KFC, cloud cost reporting at Yum!.',
+      'yum-brands':
+        'Data steward, then BI analyst: built a cloud cost pipeline covering $1M+ a year, then rebuilt it on Azure Data Factory.',
+      'ci-cd': 'Introduced Git, Azure DevOps CI/CD and documentation standards to BI work at Yum!.',
+      'churchill-downs':
+        'Took that release discipline to an enterprise warehouse: 95 production deployments in 2026.',
+      dbt: 'I own releases across development, UAT and production for 3,800+ dbt models in Snowflake.',
+    },
   },
   {
-    id: 'pipeline',
-    label: 'Raw data → exec reports',
-    stops: ['aws', 'snowflake', 'dbt', 'microstrategy'],
+    id: 'trust',
+    label: 'Source → audit-ready BI',
+    stops: [
+      'aws',
+      'snowflake',
+      'dbt',
+      'datadog',
+      'data-observability',
+      'data-quality',
+      'microstrategy',
+    ],
     blurb:
-      'How data moves through the warehouse I release at Churchill Downs: from S3 into Snowflake, modeled in dbt, and out to MicroStrategy reports.',
+      'What happens between a raw feed and a report that executives and revenue auditors rely on.',
+    notes: {
+      aws: 'Source feeds land in S3, including the daily slot machine feed I validated on its way in.',
+      snowflake: 'The enterprise warehouse behind executive reporting and revenue audits.',
+      dbt: '3,800+ models, released through development, UAT and production with CI and dbt Cloud deployment jobs.',
+      datadog:
+        'Alerts on late or incomplete data in Snowflake and dbt, with metadata syncs cut from hourly to daily to lower Snowflake costs.',
+      'data-observability':
+        'Built out from the first Metaplane rollout through the move to Datadog.',
+      'data-quality':
+        'Parallel runs matched within 1% before cutover, vendor feeds reconciled and backfilled, bad metrics traced to their source.',
+      microstrategy: 'Validated, corrected reports for executives and revenue auditors.',
+    },
   },
   {
     id: 'migration',
     label: 'Legacy → modern',
     stops: ['domo', 'yum-brands', 'data-migration', 'churchill-downs', 'snowflake'],
     blurb:
-      'Migrations across two jobs: Domo to Power BI and an Azure-native cost pipeline at Yum!, then legacy feeds and reports into Snowflake and Metaplane to Datadog at Churchill Downs.',
+      'Five migrations across two jobs: a BI platform, a cost pipeline, a warehouse feed, report SQL and monitoring.',
+    notes: {
+      domo: "Yum!'s BI reporting layer before Power BI.",
+      'yum-brands':
+        'Led the move from Domo to Power BI with Git and Azure DevOps CI/CD, and rebuilt cloud cost ingestion on Azure Data Factory.',
+      'data-migration': 'The thread through both jobs.',
+      'churchill-downs':
+        "Validated a slot machine feed's move off SFTP, SSIS and SQL Server; converted 120 MicroStrategy reports' T-SQL to Snowflake SQL with Python; moved monitoring from Metaplane to Datadog.",
+      snowflake:
+        'Where the legacy feeds and reports landed, with old and new pipelines run in parallel until results matched within 1%.',
+    },
   },
   {
     id: 'fun',
@@ -772,7 +820,7 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
       {/* Curated routes: actions, so square-cornered, unlike the round legend toggles */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Follow a route
+          Routes
         </span>
         {ROUTES.map((r) => {
           const on = activeRoute?.id === r.id
@@ -1408,8 +1456,10 @@ function PathView({
               >
                 {n.label}
               </button>
-              {h.note && (
-                <span className="block text-xs text-gray-500 dark:text-gray-400">{h.note}</span>
+              {(route?.notes?.[h.id] ?? h.note) && (
+                <span className="block text-xs text-gray-500 dark:text-gray-400">
+                  {route?.notes?.[h.id] ?? h.note}
+                </span>
               )}
             </li>
           )
