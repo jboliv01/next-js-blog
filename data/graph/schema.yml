@@ -23,6 +23,11 @@ node_types:
   game:
     optional: [status]
     status: [playing, played, favorite]
+  album:
+    description: A record I love
+    required: [artist]
+  artist:
+    description: A musician or band I love (when no one record stands for them)
   interest:
     description: A hobby or area of interest outside work
   theme:
@@ -34,7 +39,7 @@ edge_types:
   applies: { from: [org, project], to: [concept] }
   enables: { from: [tool], to: [concept] }
   covers: { from: [post], to: [tool, concept, project] }
-  explores: { from: [book, game], to: [theme, concept] }
-  part_of: { from: [book, game, theme], to: [interest] }
+  explores: { from: [book, game, album, artist], to: [theme, concept] }
+  part_of: { from: [book, game, album, artist, theme], to: [interest] }
   # Anything to anything. Write a note saying why the two are connected.
   related: { from: '*', to: '*', note: required }

@@ -68,9 +68,9 @@ const radiusFor = (n: { weight: number }) => 5 + Math.min(11, Math.sqrt(n.weight
 // `detail` links down to the section that tells it in full. Clicking the active tour returns
 // to the whole map.
 //
-// A `spotlight` tour is not a line: its stops are hubs (projects), and it lights up each
-// hub with everything it uses or applies, so a visitor sees each project's whole stack.
-// Its `notes` are a one-line summary per hub.
+// A `spotlight` tour is not a line: its stops are hubs, and it lights up each hub with its
+// satellites (what a project uses or applies; the books, games or records that are part of
+// an interest), so a visitor sees each one whole. Its `notes` are a one-line summary per hub.
 type Route = {
   id: string
   label: string
@@ -101,14 +101,14 @@ const ROUTES: Route[] = [
   {
     id: 'interests',
     label: 'My Interests',
-    stops: ['reading', 'the-iliad', 'greek-mythology', 'hades', 'video-games'],
-    blurb: "From Homer's epics to a game set in the Greek underworld.",
+    stops: ['reading', 'video-games', 'music'],
+    spotlight: true,
+    blurb: 'What I read, play and listen to.',
+    detail: { label: 'More in Off the clock', section: 'off-the-clock' },
     notes: {
       reading: 'Three on the go, four finished this year.',
-      'the-iliad': 'Read in the Fagles translation.',
-      'greek-mythology': 'The thread through three books and a game.',
-      hades: 'A favorite: escaping the Greek underworld.',
       'video-games': 'Seven favorites, from Resident Evil to Final Fantasy XIV.',
+      music: 'Seven favorite artists, from alt-country to post-punk.',
     },
   },
   {
@@ -179,15 +179,19 @@ const isSpotlight = (via: string[] | null) => !!findRoute(via)?.spotlight
 
 type Adjacency = Map<string, { source: string; target: string; rel?: string }[]>
 
-// What a spotlight lights up: each hub's satellites (what it uses or applies), everything
-// lit, and the satellites more than one hub shares.
+// What a spotlight lights up: each hub's satellites (what it uses or applies, or what is
+// part of it), everything lit, and the satellites more than one hub shares.
 function spotlightOf(adj: Adjacency, hubs: string[]) {
   const sats = new Map<string, string[]>()
   const count = new Map<string, number>()
   for (const hub of hubs) {
     const mine = (adj.get(hub) ?? [])
-      .filter((l) => l.source === hub && (l.rel === 'uses' || l.rel === 'applies'))
-      .map((l) => l.target)
+      .filter(
+        (l) =>
+          (l.source === hub && (l.rel === 'uses' || l.rel === 'applies')) ||
+          (l.target === hub && l.rel === 'part_of')
+      )
+      .map((l) => (l.source === hub ? l.target : l.source))
     sats.set(hub, mine)
     for (const id of mine) count.set(id, (count.get(id) ?? 0) + 1)
   }
@@ -1466,6 +1470,7 @@ function NodeView({
   const meta = [
     node.role,
     node.author && `by ${node.author}`,
+    node.artist && `by ${node.artist}`,
     node.status,
     node.year && String(node.year),
     node.date,
@@ -1772,8 +1777,9 @@ function DetailLink({ detail }: { detail: { label: string; section: string } }) 
   )
 }
 
-// A spotlight tour's panel: one compact block per hub (project) with its summary, its stack
-// and its links. Hovering a block focuses that project on the map.
+// A spotlight tour's panel: one compact block per hub with its summary, what it is made of
+// (a project's tools; an interest's books, games or artists) and any links. Hovering a block
+// focuses that hub on the map.
 function SpotlightView({
   route,
   spot,
@@ -1800,9 +1806,12 @@ function SpotlightView({
         {spot.hubs.map((hub) => {
           const node = byId.get(hub)
           if (!node) return null
-          const tools = (spot.sats.get(hub) ?? [])
+          const members = (spot.sats.get(hub) ?? [])
             .map((id) => byId.get(id))
-            .filter((n): n is GraphNode => !!n && n.type === 'tool')
+            .filter(
+              (n): n is GraphNode =>
+                !!n && n.type !== 'concept' && n.type !== 'theme' && n.type !== 'interest'
+            )
           const links = projectsData.find((p) => p.graphId === hub)?.links ?? []
           const dimmed = !!focus && focus !== hub
           return (
@@ -1829,11 +1838,11 @@ function SpotlightView({
                 </p>
               )}
               <p className="mt-1.5 text-[13px] leading-relaxed text-gray-700 dark:text-gray-300">
-                {tools.map((t, i) => (
+                {members.map((t, i) => (
                   <span key={t.id}>
                     {i > 0 && <span className="text-gray-400 dark:text-gray-500"> · </span>}
                     <span className={spot.shared.has(t.id) ? 'font-semibold' : undefined}>
-                      {t.label}
+                      {t.artist ?? t.label}
                     </span>
                   </span>
                 ))}
