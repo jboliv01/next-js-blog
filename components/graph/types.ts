@@ -96,3 +96,28 @@ export const REL_LABEL: Record<string, [string, string]> = {
   part_of: ['part of', 'includes'],
   related: ['related to', 'related to'],
 }
+
+// "Show in graph" links elsewhere on the page talk to the graph through this window event.
+// The graph sets `handled` when it acts, so the link knows to scroll instead of navigating.
+export const GRAPH_FOCUS_EVENT = 'knowledge-graph:focus'
+export type GraphFocusDetail = {
+  node?: string
+  path?: [string, string]
+  handled?: boolean
+}
+
+// Canvas height, shared by the graph and its loading placeholder. On large screens it is
+// capped to the viewport so the whole canvas is visible when scrolled to #graph.
+export const CANVAS_HEIGHT_CLASS =
+  'h-[55vh] min-h-[360px] lg:h-[min(640px,calc(100vh_-_19rem))] lg:min-h-[420px]'
+export const PANEL_MAX_HEIGHT_CLASS = 'lg:max-h-[min(640px,calc(100vh_-_19rem))]'
+
+// Domain colours as CSS variables (validated palette; see KnowledgeGraph). Put
+// PALETTE_VARS_CLASS on any ancestor to use DOMAIN_BG outside the graph, e.g. chips.
+export const PALETTE_VARS_CLASS =
+  '[--kg-craft:#00b894] [--kg-halo:#f9fafb] [--kg-life:#f47230] [--kg-work:#257de0] dark:[--kg-craft:#00a888] dark:[--kg-halo:#111827] dark:[--kg-life:#e76624] dark:[--kg-work:#338ced]'
+export const DOMAIN_BG: Record<Domain, string> = {
+  work: 'bg-[var(--kg-work)]',
+  craft: 'bg-[var(--kg-craft)]',
+  life: 'bg-[var(--kg-life)]',
+}

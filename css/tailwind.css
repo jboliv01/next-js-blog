@@ -33,3 +33,15 @@ input:-webkit-autofill:focus {
 .katex-display {
   overflow: auto hidden;
 }
+
+/* One-page site: anchor targets clear the sticky header, and smooth scrolling (set on <html>)
+   is turned off for visitors who ask for reduced motion. */
+section[id] {
+  scroll-margin-top: 5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+}

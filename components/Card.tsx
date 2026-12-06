@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, type ReactNode } from 'react'
 import Image from './Image'
 import Link from './Link'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -10,9 +10,10 @@ interface CardProps {
   description: string
   href?: string
   imgSrcs?: string[]
+  children?: ReactNode
 }
 
-const Card: React.FC<CardProps> = ({ title, description, imgSrcs = [], href }) => {
+const Card: React.FC<CardProps> = ({ title, description, imgSrcs = [], href, children }) => {
   const [currentIndex, setCurrentIndex] = useState(0)
 
   const handlePrevImage = () => {
@@ -24,7 +25,7 @@ const Card: React.FC<CardProps> = ({ title, description, imgSrcs = [], href }) =
   }
 
   return (
-    <div className="overflow-hidden rounded-lg bg-gray-800 shadow-lg transition-all duration-300 hover:shadow-xl">
+    <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:shadow-lg dark:border-gray-800 dark:bg-gray-900">
       {imgSrcs.length > 0 && (
         <div className="relative aspect-video w-full overflow-hidden">
           <Image
@@ -53,7 +54,7 @@ const Card: React.FC<CardProps> = ({ title, description, imgSrcs = [], href }) =
         </div>
       )}
       <div className="p-6">
-        <h2 className="mb-3 text-2xl font-bold text-white">
+        <h3 className="mb-3 text-xl font-bold text-gray-900 dark:text-white">
           {href ? (
             <Link href={href} className="hover:text-primary-400">
               {title}
@@ -61,8 +62,8 @@ const Card: React.FC<CardProps> = ({ title, description, imgSrcs = [], href }) =
           ) : (
             title
           )}
-        </h2>
-        <p className="mb-4 text-gray-300">{description}</p>
+        </h3>
+        <p className="mb-4 text-gray-600 dark:text-gray-300">{description}</p>
         {href && (
           <Link
             href={href}
@@ -72,6 +73,7 @@ const Card: React.FC<CardProps> = ({ title, description, imgSrcs = [], href }) =
             <ChevronRight size={16} className="ml-2" />
           </Link>
         )}
+        {children}
       </div>
     </div>
   )

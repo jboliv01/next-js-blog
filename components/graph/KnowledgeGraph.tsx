@@ -18,12 +18,18 @@ import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zo
 import 'd3-transition'
 import Link from '@/components/Link'
 import {
+  CANVAS_HEIGHT_CLASS,
+  DOMAIN_BG,
   DOMAIN_LABEL,
   DOMAIN_OF,
+  GRAPH_FOCUS_EVENT,
+  PALETTE_VARS_CLASS,
+  PANEL_MAX_HEIGHT_CLASS,
   REL_LABEL,
   TYPE_LABEL,
   TYPE_SINGULAR,
   type Domain,
+  type GraphFocusDetail,
   type Graph,
   type GraphLink,
   type GraphNode,
@@ -36,11 +42,6 @@ const DOMAIN_COLOR: Record<Domain, string> = {
   work: 'var(--kg-work)',
   craft: 'var(--kg-craft)',
   life: 'var(--kg-life)',
-}
-const DOMAIN_BG: Record<Domain, string> = {
-  work: 'bg-[var(--kg-work)]',
-  craft: 'bg-[var(--kg-craft)]',
-  life: 'bg-[var(--kg-life)]',
 }
 
 const TOURS: { label: string; from: string; to: string }[] = [
@@ -371,6 +372,26 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     [findPath, byId, fit]
   )
 
+  // "Show in graph" links (GraphLink) elsewhere on the page focus a node or path via a
+  // window event. The ref keeps the listener stable while seeing the latest handlers.
+  const handlersRef = useRef({ selectNode, showPath })
+  handlersRef.current = { selectNode, showPath }
+  useEffect(() => {
+    const onFocus = (e: Event) => {
+      const d = (e as CustomEvent<GraphFocusDetail>).detail
+      if (d.path && byId.has(d.path[0]) && byId.has(d.path[1])) {
+        handlersRef.current.showPath(d.path[0], d.path[1])
+      } else if (d.node && byId.has(d.node)) {
+        handlersRef.current.selectNode(d.node, true)
+      } else {
+        return
+      }
+      d.handled = true
+    }
+    window.addEventListener(GRAPH_FOCUS_EVENT, onFocus)
+    return () => window.removeEventListener(GRAPH_FOCUS_EVENT, onFocus)
+  }, [byId])
+
   const focusId = hoverId ?? selectedId
   const neighborIds = useMemo(() => {
     if (!focusId) return null
@@ -458,10 +479,7 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
   const laidOut = tick > 0
 
   return (
-    <div
-      className="[--kg-craft:#00b894] [--kg-halo:#f9fafb] [--kg-life:#f47230] [--kg-work:#257de0] dark:[--kg-craft:#00a888] dark:[--kg-halo:#111827] dark:[--kg-life:#e76624] dark:[--kg-work:#338ced]"
-      data-palette="#257de0,#f47230,#00b894"
-    >
+    <div className={PALETTE_VARS_CLASS} data-palette="#257de0,#f47230,#00b894">
       {/* Filters: one row above the canvas */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {allTypes.map((t) => {
@@ -513,7 +531,7 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
         {/* Canvas */}
         <div
           ref={containerRef}
-          className="relative h-[55vh] min-h-[360px] overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900 lg:h-[640px]"
+          className={`relative ${CANVAS_HEIGHT_CLASS} overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900`}
         >
           <svg
             ref={svgRef}
@@ -612,7 +630,9 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
         </div>
 
         {/* Side panel */}
-        <aside className="flex max-h-[640px] flex-col rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950">
+        <aside
+          className={`flex ${PANEL_MAX_HEIGHT_CLASS} flex-col rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950`}
+        >
           <div className="border-b border-gray-200 p-3 dark:border-gray-800">
             <label className="sr-only" htmlFor="kg-search">
               Search the graph

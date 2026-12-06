@@ -1,10 +1,10 @@
+// Sections of the one-page landing site. Full paths (/#…) so they also work from blog posts.
 const headerNavLinks = [
-  { href: '/', title: 'Home' },
-  { href: '/blog', title: 'Blog' },
-  { href: '/tags', title: 'Tags' },
-  { href: '/projects', title: 'Projects' },
-  { href: '/graph', title: 'Graph' },
-  { href: '/about', title: 'About' },
+  { href: '/#graph', title: 'Graph' },
+  { href: '/#about', title: 'About' },
+  { href: '/#experience', title: 'Experience' },
+  { href: '/#projects', title: 'Projects' },
+  { href: '/#writing', title: 'Writing' },
 ]
 
 export default headerNavLinks
