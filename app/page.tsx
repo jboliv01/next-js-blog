@@ -26,7 +26,7 @@ export default function Home() {
       <Section
         id="graph"
         title="How it all connects"
-        lead="My work, the tools and ideas behind it, and the rest of life, as one map. It opens on the route from my day job to Elden Ring. Click anything to explore."
+        lead="My work, the tools and ideas behind it, and the rest of life, as one map. Follow a route, or click anything to explore."
       >
         <GraphSection graph={graph} />
       </Section>
@@ -42,7 +42,7 @@ export default function Home() {
       </Section>
 
       <Section id="projects" title="Projects">
-        <Projects />
+        <Projects graph={graph} />
       </Section>
 
       <Section id="writing" title="Writing" lead="Notes from learning in public.">
@@ -51,6 +51,23 @@ export default function Home() {
 
       <Section id="off-the-clock" title="Off the clock">
         <OffTheClock graph={graph} />
+      </Section>
+
+      <Section id="contact" title="Get in touch">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-2xl text-gray-700 dark:text-gray-300">
+            Want to talk about dbt at scale, data quality, dimensional modeling, or what to read
+            next? I'd like to hear from you.
+          </p>
+          {author.email && (
+            <a
+              href={`mailto:${author.email}`}
+              className="inline-flex shrink-0 items-center justify-center rounded-md bg-primary-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-600"
+            >
+              Email me
+            </a>
+          )}
+        </div>
       </Section>
     </>
   )

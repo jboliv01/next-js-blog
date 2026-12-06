@@ -5,7 +5,7 @@ import { GRAPH_FOCUS_EVENT, type GraphFocusDetail } from './types'
 
 type Props = {
   node?: string
-  path?: [string, string]
+  path?: string[]
   className?: string
   children: ReactNode
 }

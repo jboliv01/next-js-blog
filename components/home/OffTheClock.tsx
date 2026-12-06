@@ -21,7 +21,7 @@ export default function OffTheClock({ graph }: { graph: Graph | null }) {
       title: `Read in ${y}`,
       items: of('book', (n) => n.status === 'read' && n.year === y),
     })),
-    { title: 'Favourite games', items: games },
+    { title: 'Favorite games', items: games },
     { title: 'Also', items: interests },
   ].filter((g) => g.items.length > 0)
 

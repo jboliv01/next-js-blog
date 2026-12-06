@@ -16,6 +16,7 @@ import {
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import 'd3-transition'
+import { Maximize2, Minus, Plus } from 'lucide-react'
 import Link from '@/components/Link'
 import {
   CANVAS_HEIGHT_CLASS,
@@ -44,18 +45,40 @@ const DOMAIN_COLOR: Record<Domain, string> = {
   life: 'var(--kg-life)',
 }
 
-const TOURS: { label: string; from: string; to: string }[] = [
-  { label: 'From Homer to Hades', from: 'the-iliad', to: 'hades' },
-  { label: 'Snowflake to Streamlit', from: 'snowflake', to: 'streamlit' },
-]
-
 const radiusFor = (n: GraphNode) => 5 + Math.min(11, Math.sqrt(n.degree) * 2.2)
 
-// What a first-time visitor sees: the route from the day job to a favourite game.
+// Curated routes, shown as buttons above the canvas. Each runs through its stops in order,
+// taking the shortest path between consecutive stops, so routes follow the data.
+// Two are for hiring managers (career and stack); the last is the icebreaker.
+type Route = { id: string; label: string; stops: string[]; blurb: string }
+const ROUTES: Route[] = [
+  {
+    id: 'career',
+    label: 'KFC → Yum! → Churchill Downs',
+    stops: ['kfc', 'power-bi', 'yum-brands', 'azure-devops', 'ci-cd', 'churchill-downs'],
+    blurb:
+      'My career so far, through the tools and practices that carried from one job to the next.',
+  },
+  {
+    id: 'stack',
+    label: 'My data stack',
+    stops: ['snowflake', 'churchill-downs', 'datadog', 'data-observability', 'data-quality', 'dbt'],
+    blurb:
+      'What I work with day to day: a Snowflake warehouse built with dbt, with Datadog alerting when data is late or incomplete.',
+  },
+  {
+    id: 'fun',
+    label: 'Day job → Elden Ring',
+    stops: ['churchill-downs', 'elden-ring'],
+    blurb:
+      'How my day job connects to Elden Ring, by way of data modeling and two books. Click any stop to explore.',
+  },
+]
+
+// What a first-time visitor sees: the route from the day job to a favorite game.
 // It runs through data modeling, a book about it, and Piranesi, so one view shows
-// both what I do and who I am. The route is computed, so it follows the data.
-const DEFAULT_PATH: readonly [string, string] = ['churchill-downs', 'elden-ring']
-const DEFAULT_HINT = 'Start here: how my day job connects to Elden Ring. Click any stop to explore.'
+// both what I do and who I am.
+const DEFAULT_ROUTE = ROUTES.find((r) => r.id === 'fun')!
 
 type Adjacency = Map<string, { source: string; target: string }[]>
 
@@ -86,6 +109,17 @@ function shortestPath(adj: Adjacency, from: string, to: string): string[] | null
   if (!prev.has(to)) return null
   const out: string[] = []
   for (let cur: string | null = to; cur; cur = prev.get(cur) ?? null) out.unshift(cur)
+  return out
+}
+
+// The shortest path through each stop in turn (a two-stop route is a plain shortest path).
+function routeThrough(adj: Adjacency, stops: string[]): string[] | null {
+  const out = [stops[0]]
+  for (let i = 0; i < stops.length - 1; i++) {
+    const seg = shortestPath(adj, stops[i], stops[i + 1])
+    if (!seg) return null
+    out.push(...seg.slice(1))
+  }
   return out
 }
 
@@ -145,13 +179,13 @@ function syncUrl(params: { node?: string | null; path?: string | null }) {
 }
 
 export default function KnowledgeGraph({ graph }: { graph: Graph }) {
-  // Deep links: /graph?node=dbt or /graph?path=dbt,elden-ring. Read once, on mount.
+  // Deep links: /?node=dbt or /?path=dbt,elden-ring (more stops allowed). Read once, on mount.
   const searchParams = useSearchParams()
   const initial = useMemo(() => {
     const ids = new Set(graph.nodes.map((n) => n.id))
     const node = searchParams.get('node')
-    const [from, to] = (searchParams.get('path') ?? '').split(',')
-    const path = from && to && ids.has(from) && ids.has(to) ? ([from, to] as const) : null
+    const stops = (searchParams.get('path') ?? '').split(',').filter(Boolean)
+    const path = stops.length >= 2 && stops.every((id) => ids.has(id)) ? stops : null
     return { node: node && ids.has(node) ? node : null, path }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -169,16 +203,20 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity)
   // Start in a path view (deep-linked or default) unless ?node= asked for a single node.
   // Computed up front so the panel shows the route from the first paint.
-  const startPath = initial.path ?? (initial.node ? null : DEFAULT_PATH)
+  const startStops = initial.path ?? (initial.node ? null : DEFAULT_ROUTE.stops)
   const [selectedId, setSelectedId] = useState<string | null>(
-    startPath ? startPath[0] : initial.node
+    startStops ? startStops[0] : initial.node
   )
   const [path, setPath] = useState<string[] | null>(() =>
-    startPath ? shortestPath(adjacencyOf(graph.links), startPath[0], startPath[1]) : null
+    startStops ? routeThrough(adjacencyOf(graph.links), startStops) : null
   )
-  const [pathTarget, setPathTarget] = useState(startPath ? startPath[1] : '')
-  // The hint only accompanies the default view, and goes away at the first click.
-  const [showHint, setShowHint] = useState(!initial.node && !initial.path)
+  // The stops the current path was asked for (it names a curated route when they match).
+  const [stops, setStops] = useState<string[] | null>(startStops)
+  const pathTarget = stops ? stops[stops.length - 1] : ''
+  // The opening path is laid out along the canvas (see the force layout).
+  const initialPath = useRef(path)
+  const [wheelHint, setWheelHint] = useState(false)
+  const wheelHintTimer = useRef<ReturnType<typeof setTimeout>>()
   // While set, the next node clicked (on the map or in search) becomes the path's destination.
   const [pickingFrom, setPickingFrom] = useState<string | null>(null)
   const [hoverId, setHoverId] = useState<string | null>(null)
@@ -240,7 +278,8 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
       const maxX = Math.max(...xs) + 40
       const minY = Math.min(...ys) - 40
       const maxY = Math.max(...ys) + 40
-      const k = Math.min(2, 0.95 / Math.max((maxX - minX) / size.w, (maxY - minY) / size.h))
+      // Cap below 1.6, where every label appears, so a tight route stays readable.
+      const k = Math.min(1.5, 0.95 / Math.max((maxX - minX) / size.w, (maxY - minY) / size.h))
       const t = zoomIdentity
         .translate(size.w / 2, size.h / 2)
         .scale(k)
@@ -254,15 +293,33 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
 
   // ---- force layout -----------------------------------------------------------
   useEffect(() => {
-    const { w, h } = size
+    // Measure directly: the ResizeObserver has not reported yet on the first run.
+    const rect = containerRef.current?.getBoundingClientRect()
+    const w = rect?.width || size.w
+    const h = rect?.height || size.h
     // Seed positions by domain so the three areas settle into three regions.
     const seed: Record<Domain, [number, number]> = {
       work: [w * 0.3, h * 0.4],
       craft: [w * 0.7, h * 0.4],
       life: [w * 0.5, h * 0.75],
     }
+    // Lay the opening path out as a gentle diagonal along the canvas's longer side, so it
+    // fills a wide (or, on phones, tall) frame with the rest of the map around it.
+    const spine = new Map<string, [number, number]>()
+    const opening = initialPath.current
+    if (opening && opening.length > 1) {
+      const wide = w >= h
+      opening.forEach((id, i) => {
+        const t = i / (opening.length - 1) - 0.5
+        const along = (wide ? w : h) * 0.78 * t
+        const across = (wide ? h : w) * 0.22 * t
+        spine.set(id, wide ? [w / 2 + along, h / 2 + across] : [w / 2 + across, h / 2 + along])
+      })
+    }
+    const target = (d: SimNode) => spine.get(d.id) ?? seed[DOMAIN_OF[d.type] ?? 'craft']
+    const pull = (d: SimNode) => (spine.has(d.id) ? 0.3 : d.degree === 0 ? 0.35 : 0.04)
     for (const n of nodes) {
-      const [sx, sy] = seed[DOMAIN_OF[n.type] ?? 'craft']
+      const [sx, sy] = target(n)
       n.x = sx + (Math.random() - 0.5) * 80
       n.y = sy + (Math.random() - 0.5) * 80
     }
@@ -284,18 +341,8 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
       )
       .force('center', forceCenter(w / 2, h / 2))
       // Nodes with no edges have nothing holding them, so pull them firmly toward their family.
-      .force(
-        'x',
-        forceX<SimNode>((d) => seed[DOMAIN_OF[d.type] ?? 'craft'][0]).strength((d) =>
-          d.degree === 0 ? 0.35 : 0.04
-        )
-      )
-      .force(
-        'y',
-        forceY<SimNode>((d) => seed[DOMAIN_OF[d.type] ?? 'craft'][1]).strength((d) =>
-          d.degree === 0 ? 0.35 : 0.04
-        )
-      )
+      .force('x', forceX<SimNode>((d) => target(d)[0]).strength(pull))
+      .force('y', forceY<SimNode>((d) => target(d)[1]).strength(pull))
       .alphaDecay(0.03)
       .on('tick', () => setTick((t) => t + 1))
       .on('end', () => setSettled(true))
@@ -316,6 +363,10 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
       .filter((event) => {
         // Let node drags through; ignore right-clicks.
         if ((event.target as Element).closest?.('[data-node]')) return false
+        // The canvas sits high on a long page: a plain wheel or one finger scrolls the page,
+        // so zooming needs Ctrl/⌘ (trackpad pinch sends ctrlKey) or two fingers.
+        if (event.type === 'wheel') return event.ctrlKey || event.metaKey
+        if (event.type === 'touchstart') return event.touches.length > 1
         return !event.button
       })
       .on('zoom', (event) => {
@@ -358,6 +409,23 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visibleIds])
 
+  const zoomBy = (k: number) => {
+    const svg = svgRef.current
+    const z = zoomRef.current
+    if (!svg || !z) return
+    userZoomed.current = true
+    select(svg).transition().duration(250).call(z.scaleBy, k)
+  }
+
+  // A plain wheel over the canvas scrolls the page; say briefly how to zoom instead.
+  const onCanvasWheel = (e: React.WheelEvent) => {
+    if (e.ctrlKey || e.metaKey) return
+    setWheelHint(true)
+    clearTimeout(wheelHintTimer.current)
+    wheelHintTimer.current = setTimeout(() => setWheelHint(false), 1400)
+  }
+  useEffect(() => () => clearTimeout(wheelHintTimer.current), [])
+
   const centerOn = useCallback(
     (id: string) => {
       const svg = svgRef.current
@@ -379,9 +447,8 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     (id: string | null, pan = false) => {
       setSelectedId(id)
       setPath(null)
-      setPathTarget('')
+      setStops(null)
       setQuery('')
-      setShowHint(false)
       setPickingFrom(null)
       syncUrl({ node: id })
       if (id && pan) centerOn(id)
@@ -392,43 +459,40 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     [centerOn, activeTypes, byId]
   )
 
-  const findPath = useCallback(
-    (from: string, to: string) => shortestPath(adjacency, from, to),
-    [adjacency]
-  )
-
-  const showPath = useCallback(
-    (from: string, to: string) => {
-      const p = findPath(from, to)
-      setSelectedId(from)
+  const showRoute = useCallback(
+    (via: string[]) => {
+      const p = routeThrough(adjacency, via)
+      setSelectedId(via[0])
       setPath(p)
-      setPathTarget(to)
+      setStops(via)
       setQuery('')
-      setShowHint(false)
       setPickingFrom(null)
-      syncUrl({ path: `${from},${to}` })
+      syncUrl({ path: via.join(',') })
       if (p) {
+        // Turn on any filtered-out type the route needs. Keep the same Set when nothing
+        // changes: a new one re-runs the visibleIds effect, which re-fits the whole graph
+        // over the route framing below.
         setActiveTypes((prev) => {
-          const next = new Set(prev)
-          for (const id of p) next.add(byId.get(id)!.type)
-          return next
+          const missing = p.map((id) => byId.get(id)!.type).filter((t) => !prev.has(t))
+          return missing.length ? new Set([...prev, ...missing]) : prev
         })
         // Frame the whole route rather than the graph.
         fit(true, p)
       }
     },
-    [findPath, byId, fit]
+    [adjacency, byId, fit]
   )
+  const showPath = useCallback((from: string, to: string) => showRoute([from, to]), [showRoute])
 
   // "Show in graph" links (GraphLink) elsewhere on the page focus a node or path via a
   // window event. The ref keeps the listener stable while seeing the latest handlers.
-  const handlersRef = useRef({ selectNode, showPath })
-  handlersRef.current = { selectNode, showPath }
+  const handlersRef = useRef({ selectNode, showRoute })
+  handlersRef.current = { selectNode, showRoute }
   useEffect(() => {
     const onFocus = (e: Event) => {
       const d = (e as CustomEvent<GraphFocusDetail>).detail
-      if (d.path && byId.has(d.path[0]) && byId.has(d.path[1])) {
-        handlersRef.current.showPath(d.path[0], d.path[1])
+      if (d.path && d.path.length >= 2 && d.path.every((id) => byId.has(id))) {
+        handlersRef.current.showRoute(d.path)
       } else if (d.node && byId.has(d.node)) {
         handlersRef.current.selectNode(d.node, true)
       } else {
@@ -462,12 +526,13 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     (pathEdges.has(`${l.source}|${l.target}`) || pathEdges.has(`${l.target}|${l.source}`))
 
   const nodeOpacity = (id: string) => {
-    if (pathSet) return pathSet.has(id) ? 1 : 0.12
+    // Off-route nodes stay faintly visible, so the rest of the map reads as context.
+    if (pathSet) return pathSet.has(id) ? 1 : 0.25
     if (neighborIds) return neighborIds.has(id) ? 1 : 0.18
     return 1
   }
   const linkOpacity = (l: SimLink) => {
-    if (pathSet) return onPathEdge(l) ? 1 : 0.06
+    if (pathSet) return onPathEdge(l) ? 1 : 0.1
     if (focusId) return l.source === focusId || l.target === focusId ? 0.9 : 0.08
     return 0.45
   }
@@ -553,10 +618,38 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     [selected, nodes, adjacency]
   )
 
+  const activeRoute =
+    path && stops ? ROUTES.find((r) => r.stops.join(',') === stops.join(',')) : undefined
+
   const laidOut = tick > 0
 
   return (
     <div className={PALETTE_VARS_CLASS} data-palette="#257de0,#f47230,#00b894">
+      {/* Curated routes: actions, so square-cornered, unlike the round filter toggles */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+          Follow a route
+        </span>
+        {ROUTES.map((r) => {
+          const on = activeRoute?.id === r.id
+          return (
+            <button
+              key={r.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => showRoute(r.stops)}
+              className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+                on
+                  ? 'border-gray-900 bg-gray-900 text-white dark:border-gray-100 dark:bg-gray-100 dark:text-gray-900'
+                  : 'border-gray-300 text-gray-800 hover:border-gray-900 dark:border-gray-600 dark:text-gray-100 dark:hover:border-gray-300'
+              }`}
+            >
+              {r.label}
+            </button>
+          )
+        })}
+      </div>
+
       {/* Filters: one row above the canvas */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {allTypes.map((t) => {
@@ -609,12 +702,13 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
         <div
           ref={containerRef}
           className={`relative ${CANVAS_HEIGHT_CLASS} scroll-mt-20 overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900`}
+          onWheel={onCanvasWheel}
         >
           <svg
             ref={svgRef}
             width={size.w}
             height={size.h}
-            className={`block h-full w-full touch-none select-none ${
+            className={`block h-full w-full touch-pan-y select-none ${
               pickingFrom ? 'cursor-crosshair' : ''
             }`}
             role="img"
@@ -659,6 +753,7 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                         transform={`translate(${n.x},${n.y})`}
                         opacity={nodeOpacity(n.id)}
                         className="cursor-pointer"
+                        style={{ touchAction: 'none' }}
                         onPointerDown={(e) => onNodePointerDown(e, n)}
                         onPointerMove={onNodePointerMove}
                         onPointerUp={(e) => onNodePointerUp(e, n)}
@@ -711,8 +806,43 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
               Click a node to connect it to {byId.get(pickingFrom)?.label} · Esc to cancel
             </div>
           )}
+          {wheelHint && !pickingFrom && (
+            <div
+              aria-hidden
+              className="bg-gray-900/85 pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full px-3 py-1.5 text-xs text-white dark:bg-white/90 dark:text-gray-900"
+            >
+              Hold Ctrl or ⌘ and scroll to zoom
+            </div>
+          )}
+          <div className="absolute right-2 top-2 flex flex-col overflow-hidden rounded-md border border-gray-200 bg-white/90 text-gray-700 shadow-sm dark:border-gray-700 dark:bg-gray-950/90 dark:text-gray-200">
+            {[
+              { label: 'Zoom in', icon: Plus, onClick: () => zoomBy(1.5) },
+              { label: 'Zoom out', icon: Minus, onClick: () => zoomBy(1 / 1.5) },
+              {
+                label: 'Fit to view',
+                icon: Maximize2,
+                onClick: () => fit(true, path ?? undefined),
+              },
+            ].map(({ label, icon: Icon, onClick }) => (
+              <button
+                key={label}
+                type="button"
+                aria-label={label}
+                title={label}
+                onClick={onClick}
+                className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 [&:not(:last-child)]:border-b [&:not(:last-child)]:border-gray-200 dark:[&:not(:last-child)]:border-gray-700"
+              >
+                <Icon size={14} aria-hidden />
+              </button>
+            ))}
+          </div>
           <div className="pointer-events-none absolute bottom-2 left-3 text-[11px] text-gray-500 dark:text-gray-400">
-            Scroll to zoom · drag to pan · click a node
+            <span className="[@media(pointer:coarse)]:hidden">
+              Ctrl/⌘ + scroll to zoom · drag to pan · click a node
+            </span>
+            <span className="hidden [@media(pointer:coarse)]:inline">
+              Two fingers to pan and zoom · tap a node
+            </span>
           </div>
         </div>
 
@@ -767,12 +897,11 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                 path={path}
                 byId={byId}
                 adjacency={adjacency}
-                hint={showHint ? DEFAULT_HINT : undefined}
+                hint={activeRoute?.blurb}
                 onPick={(id) => selectNode(id, true)}
                 onClose={() => {
                   setPath(null)
-                  setPathTarget('')
-                  setShowHint(false)
+                  setStops(null)
                   syncUrl({ node: selectedId })
                 }}
               />
@@ -785,7 +914,7 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                 <button
                   type="button"
                   className="text-primary-500 hover:underline"
-                  onClick={() => setPathTarget('')}
+                  onClick={() => setStops(null)}
                 >
                   Back
                 </button>
@@ -803,7 +932,7 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                 onClose={() => selectNode(null)}
               />
             ) : (
-              <Intro graph={graph} onTour={showPath} />
+              <Intro graph={graph} />
             )}
           </div>
         </aside>
@@ -814,15 +943,16 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
 
 // ---- panel pieces -------------------------------------------------------------
 
-function Intro({ graph, onTour }: { graph: Graph; onTour: (from: string, to: string) => void }) {
+function Intro({ graph }: { graph: Graph }) {
   return (
     <div className="space-y-5">
       <p className="text-gray-700 dark:text-gray-300">
         A map of what I work with and what I care about: {graph.stats.nodes} things,{' '}
-        {graph.stats.links} connections. Click any node to see how it ties into the rest.
+        {graph.stats.links} connections. Click any node to see how it ties into the rest, or follow
+        one of the routes above.
       </p>
       <div>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Colour</h3>
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Color</h3>
         <ul className="space-y-1.5">
           {(Object.keys(DOMAIN_LABEL) as Domain[]).map((d) => (
             <li key={d} className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
@@ -832,24 +962,6 @@ function Intro({ graph, onTour }: { graph: Graph; onTour: (from: string, to: str
           ))}
         </ul>
         <p className="mt-2 text-xs text-gray-500">Bigger circles have more connections.</p>
-      </div>
-      <div>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          Try a path
-        </h3>
-        <ul className="space-y-1.5">
-          {TOURS.map((t) => (
-            <li key={t.label}>
-              <button
-                type="button"
-                onClick={() => onTour(t.from, t.to)}
-                className="w-full rounded-md border border-gray-200 px-3 py-2 text-left text-gray-800 hover:border-primary-500 hover:text-primary-600 dark:border-gray-700 dark:text-gray-200 dark:hover:border-primary-400"
-              >
-                {t.label}
-              </button>
-            </li>
-          ))}
-        </ul>
       </div>
       <p className="text-xs text-gray-500">
         Built from YAML in the site repo and tested like a dbt project on every deploy. The raw data

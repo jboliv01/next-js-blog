@@ -102,7 +102,7 @@ export const REL_LABEL: Record<string, [string, string]> = {
 export const GRAPH_FOCUS_EVENT = 'knowledge-graph:focus'
 export type GraphFocusDetail = {
   node?: string
-  path?: [string, string]
+  path?: string[]
   handled?: boolean
 }
 

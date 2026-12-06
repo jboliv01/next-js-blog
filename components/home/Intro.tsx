@@ -30,8 +30,9 @@ export default function Intro({ author }: Props) {
           </p>
         )}
         <p className="max-w-2xl text-gray-600 dark:text-gray-400">
-          I own releases and data quality for a 3,800+ model dbt and Snowflake warehouse. Below is a
-          map of how that connects to everything else I'm into.
+          I work in analytics engineering and data quality: I own the CI/CD releases and data
+          observability for a 3,800+ model dbt and Snowflake warehouse. Below is a map of how that
+          connects to everything else I'm into.
         </p>
         <div className="flex space-x-4 pt-1">
           <SocialIcon kind="mail" href={email ? `mailto:${email}` : undefined} size={6} />

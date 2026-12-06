@@ -58,10 +58,10 @@ concept:
 
 project:
   - id: nyc-taxi-analytics
-    label: NYC Taxi Analytics with dbt and Looker Studio
+    label: NYC Taxi Analytics Warehouse
     url: /blog/de-zc-w4
   - id: yelp-pipeline
-    label: Yelp Batch Pipeline
+    label: Yelp Review Trends Pipeline
     repo: https://github.com/jboliv01/yelp_end_to_end_batch_pipeline
 
 book:
