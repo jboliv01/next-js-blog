@@ -6,7 +6,8 @@ const siteMetadata = {
   description:
     'Data professional in Louisville, Kentucky, working on data quality, dbt and Snowflake. A map of my work, projects and the books and games in between.',
   language: 'en-us',
-  theme: 'system', // system, dark or light
+  // Light unless the visitor picks dark with the toggle (their choice is remembered).
+  theme: 'light', // system, dark or light
   siteUrl: 'https://jonahboliver.com',
   siteRepo: 'https://github.com/jboliv01/next-js-blog',
   siteLogo: '/static/favicons/blob-scene-haikei-favicon-16x16.png',
