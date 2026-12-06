@@ -55,6 +55,8 @@ concept:
   - { id: machine-learning, label: Machine Learning }
   - { id: data-observability, label: Data Observability }
   - { id: cloud-finops, label: Cloud FinOps }
+  - { id: data-migration, label: Data Migration }
+  - { id: root-cause-analysis, label: Root Cause Analysis }
 
 project:
   - id: nyc-taxi-analytics

@@ -18,6 +18,7 @@ import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zo
 import 'd3-transition'
 import { Maximize2, Minus, Plus, Search, X } from 'lucide-react'
 import Link from '@/components/Link'
+import { PROOF, showInExperience } from './experienceProof'
 import {
   CANVAS_HEIGHT_CLASS,
   DOMAIN_BG,
@@ -35,7 +36,8 @@ import {
   type GraphNode,
 } from './types'
 
-type SimNode = GraphNode & SimulationNodeDatum & { x: number; y: number }
+// `weight` sizes the circle: connections, not counting blog posts (see the nodes memo).
+type SimNode = GraphNode & SimulationNodeDatum & { x: number; y: number; weight: number }
 type SimLink = GraphLink & { sourceNode: SimNode; targetNode: SimNode }
 
 const DOMAIN_COLOR: Record<Domain, string> = {
@@ -47,7 +49,7 @@ const DOMAIN_COLOR: Record<Domain, string> = {
 // Legend labels on phones, short enough to keep the legend to one row.
 const LEGEND_SHORT: Record<Domain, string> = { work: 'Work', craft: 'Tech', life: 'Off the clock' }
 
-const radiusFor = (n: GraphNode) => 5 + Math.min(11, Math.sqrt(n.degree) * 2.2)
+const radiusFor = (n: { weight: number }) => 5 + Math.min(11, Math.sqrt(n.weight) * 2.2)
 
 // Curated routes, shown as buttons above the canvas (four at most, so the row stays
 // scannable). Each runs through its stops in order, taking the shortest path between
@@ -70,11 +72,11 @@ const ROUTES: Route[] = [
       'How data moves through the warehouse I release at Churchill Downs: from S3 into Snowflake, modeled in dbt, and out to MicroStrategy reports.',
   },
   {
-    id: 'learning',
-    label: 'Course → side project → day job',
-    stops: ['de-zc-w4', 'nyc-taxi-analytics', 'dbt', 'churchill-downs'],
+    id: 'migration',
+    label: 'Legacy → modern',
+    stops: ['domo', 'yum-brands', 'data-migration', 'churchill-downs', 'snowflake'],
     blurb:
-      'dbt runs through all three: my Zoomcamp notes, the NYC taxi warehouse, and my job today.',
+      'Migrations across two jobs: Domo to Power BI and an Azure-native cost pipeline at Yum!, then legacy feeds and reports into Snowflake and Metaplane to Datadog at Churchill Downs.',
   },
   {
     id: 'fun',
@@ -249,7 +251,27 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
 
   // ---- simulation data (built once per graph) --------------------------------
   const { nodes, links, byId, adjacency } = useMemo(() => {
-    const nodes: SimNode[] = graph.nodes.map((n) => ({ ...n, x: 0, y: 0 }))
+    // Size by connections to work, projects and the rest of the map, not to blog posts:
+    // otherwise tools from a course's weekly notes (GCP, Mage) draw as large as the
+    // day-job stack. Posts themselves keep their full count.
+    const typeOf = new Map(graph.nodes.map((n) => [n.id, n.type]))
+    const weight = new Map<string, number>()
+    for (const l of graph.links) {
+      for (const [self, other] of [
+        [l.source, l.target],
+        [l.target, l.source],
+      ]) {
+        if (typeOf.get(self) === 'post' || typeOf.get(other) !== 'post') {
+          weight.set(self, (weight.get(self) ?? 0) + 1)
+        }
+      }
+    }
+    const nodes: SimNode[] = graph.nodes.map((n) => ({
+      ...n,
+      x: 0,
+      y: 0,
+      weight: weight.get(n.id) ?? 0,
+    }))
     const byId = new Map(nodes.map((n) => [n.id, n]))
     const links: SimLink[] = graph.links
       .filter((l) => byId.has(l.source) && byId.has(l.target))
@@ -270,6 +292,20 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
     () => links.filter((l) => visibleIds.has(l.source) && visibleIds.has(l.target)),
     [links, visibleIds]
   )
+
+  // In development, flag Experience tags (data/experience.ts) that have no company row to
+  // sit under in the card, because the graph has no edge between the node and the company.
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'production') return
+    for (const [node, byCompany] of PROOF) {
+      for (const company of byCompany.keys()) {
+        const linked = (adjacency.get(node) ?? []).some(
+          (l) => l.source === company || l.target === company
+        )
+        if (!linked) console.warn(`[graph] experience tag "${node}" has no edge to "${company}"`)
+      }
+    }
+  }, [adjacency])
 
   // ---- measure the container --------------------------------------------------
   useEffect(() => {
@@ -677,6 +713,60 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
 
   const laidOut = tick > 0
 
+  // ---- labels -------------------------------------------------------------------
+  // Which labels to show, and on which side of their node, placed greedily from most to
+  // least important so neighbours never print on top of each other. A label that would
+  // collide tries the other side of its node; if that collides too it is dropped, unless it
+  // is selected, hovered or on the route, which always show.
+  const isEmphasised = (id: string) =>
+    id === selectedId || (pathSet?.has(id) ?? false) || id === hoverId
+  // Full names for whatever is in focus; long names elsewhere are shortened.
+  const labelText = (n: GraphNode) =>
+    isEmphasised(n.id) || neighborIds?.has(n.id) || n.label.length <= 26
+      ? n.label
+      : `${n.label.slice(0, 24)}…`
+  const labelSide = new Map<string, 'below' | 'above'>()
+  if (laidOut) {
+    const candidates = nodes
+      .filter((n) => visibleIds.has(n.id))
+      .map((n) => {
+        const prio = isEmphasised(n.id)
+          ? 3
+          : neighborIds?.has(n.id)
+            ? 2
+            : transform.k > 1.6 || (n.weight >= 5 && n.type !== 'post')
+              ? 1
+              : 0
+        return { n, prio }
+      })
+      .filter((c) => c.prio > 0)
+      .sort((a, b) => b.prio - a.prio || b.n.weight - a.n.weight)
+    // Boxes in graph units (labels scale with the zoom, so overlap does not depend on it).
+    const placed: [number, number, number, number][] = []
+    const hits = (b: [number, number, number, number]) =>
+      placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1])
+    for (const { n, prio } of candidates) {
+      const r = radiusFor(n)
+      const half = (labelText(n).length * 6.1 + 4) / 2
+      const below: [number, number, number, number] = [
+        n.x - half,
+        n.y + r + 2,
+        n.x + half,
+        n.y + r + 15,
+      ]
+      const above: [number, number, number, number] = [
+        n.x - half,
+        n.y - r - 15,
+        n.x + half,
+        n.y - r - 2,
+      ]
+      const side = !hits(below) ? 'below' : !hits(above) ? 'above' : prio === 3 ? 'below' : null
+      if (!side) continue
+      placed.push(side === 'below' ? below : above)
+      labelSide.set(n.id, side)
+    }
+  }
+
   return (
     <div className={PALETTE_VARS_CLASS} data-palette="#257de0,#f47230,#00b894">
       {/* Curated routes: actions, so square-cornered, unlike the round legend toggles */}
@@ -747,15 +837,9 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                   .map((n) => {
                     const r = radiusFor(n)
                     const d = DOMAIN_OF[n.type] ?? 'craft'
-                    const emphasised =
-                      n.id === selectedId || (pathSet?.has(n.id) ?? false) || n.id === hoverId
                     // Ring both ends of a route (the start is also the selection).
                     const ringed = n.id === selectedId || (!!path && n.id === path[path.length - 1])
-                    const showLabel =
-                      emphasised ||
-                      transform.k > 1.6 ||
-                      !!neighborIds?.has(n.id) ||
-                      (n.degree >= 5 && n.type !== 'post')
+                    const side = labelSide.get(n.id)
                     return (
                       <g
                         key={n.id}
@@ -786,18 +870,16 @@ export default function KnowledgeGraph({ graph }: { graph: Graph }) {
                               : 'stroke-gray-50 dark:stroke-gray-900'
                           }
                         />
-                        {showLabel && (
+                        {side && (
                           <text
-                            y={r + 12}
+                            y={side === 'below' ? r + 12 : -(r + 5)}
                             textAnchor="middle"
                             className="pointer-events-none fill-gray-800 text-[11px] font-medium dark:fill-gray-200"
                             style={{ paintOrder: 'stroke' }}
                             stroke="var(--kg-halo)"
                             strokeWidth={3}
                           >
-                            {emphasised || n.label.length <= 26
-                              ? n.label
-                              : `${n.label.slice(0, 24)}…`}
+                            {labelText(n)}
                           </text>
                         )}
                       </g>
@@ -1021,7 +1103,8 @@ function Intro({ graph }: { graph: Graph }) {
       <p className="text-gray-700 dark:text-gray-300">
         A map of what I work with and what I care about: {graph.stats.nodes} things,{' '}
         {graph.stats.links} connections. Click any node to see how it ties into the rest, or follow
-        one of the routes above. Bigger circles have more connections.
+        one of the routes above. Bigger circles have more connections (blog posts don't count toward
+        size).
       </p>
       <p className="text-xs text-gray-500">
         Built from YAML in the site repo and tested like a dbt project on every deploy. The raw data
@@ -1115,6 +1198,11 @@ function NodeView({
             {hrefLabel} →
           </Link>
         )}
+        {node.type === 'org' && (
+          <div className="mt-1 text-sm">
+            <ExperienceLink company={node.id}>See in Experience ↓</ExperienceLink>
+          </div>
+        )}
       </div>
 
       {connections.map(([rel, items]) => (
@@ -1123,27 +1211,48 @@ function NodeView({
             {rel}
           </h3>
           <ul className="space-y-1">
-            {items.map(({ node: other, note }) => (
-              <li key={other.id}>
-                <button
-                  type="button"
-                  onClick={() => onPick(other.id)}
-                  className="flex w-full items-start gap-2 text-left text-gray-800 hover:text-primary-600 dark:text-gray-200 dark:hover:text-primary-400"
-                >
-                  <span
-                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                      DOMAIN_BG[DOMAIN_OF[other.type] ?? 'craft']
-                    }`}
-                  />
-                  <span>
-                    {other.label}
-                    {note && (
-                      <span className="block text-xs text-gray-500 dark:text-gray-400">{note}</span>
-                    )}
-                  </span>
-                </button>
-              </li>
-            ))}
+            {items.map(({ node: other, note }) => {
+              // What I did with this node at that company, from the Experience bullets.
+              const proof = PROOF.get(node.id)?.get(other.id)
+              return (
+                <li key={other.id}>
+                  <button
+                    type="button"
+                    onClick={() => onPick(other.id)}
+                    className="flex w-full items-start gap-2 text-left text-gray-800 hover:text-primary-600 dark:text-gray-200 dark:hover:text-primary-400"
+                  >
+                    <span
+                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                        DOMAIN_BG[DOMAIN_OF[other.type] ?? 'craft']
+                      }`}
+                    />
+                    <span>
+                      {other.label}
+                      {note && (
+                        <span className="block text-xs text-gray-500 dark:text-gray-400">
+                          {note}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                  {proof && (
+                    <div className="ml-4 mt-0.5 text-xs text-gray-600 dark:text-gray-400">
+                      <ul className="space-y-0.5">
+                        {proof.slice(0, 2).map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                      <ExperienceLink company={other.id} node={node.id}>
+                        {proof.length > 2
+                          ? `See all ${proof.length} in Experience`
+                          : 'See in Experience'}{' '}
+                        ↓
+                      </ExperienceLink>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </div>
       ))}
@@ -1203,6 +1312,31 @@ function NodeView({
         </div>
       )}
     </div>
+  )
+}
+
+// Scrolls down to Experience (and highlights the bullets for `node`) when it is on this
+// page; otherwise the href opens it on the landing page.
+function ExperienceLink({
+  company,
+  node,
+  children,
+}: {
+  company: string
+  node?: string
+  children: React.ReactNode
+}) {
+  return (
+    <a
+      href="/#experience"
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+        if (showInExperience(company, node)) e.preventDefault()
+      }}
+      className="mt-0.5 inline-block font-medium text-primary-500 hover:underline dark:text-primary-400"
+    >
+      {children}
+    </a>
   )
 }
 

@@ -15,6 +15,9 @@
 - churchill-downs uses aws
 - churchill-downs uses datadog
 - churchill-downs applies data-observability
+- churchill-downs applies data-migration
+- churchill-downs applies root-cause-analysis
+- churchill-downs applies data-visualization
 
 - yum-brands uses sql
 - yum-brands uses python
@@ -26,6 +29,7 @@
 - yum-brands applies cloud-finops
 - yum-brands applies ci-cd
 - yum-brands applies data-visualization
+- yum-brands applies data-migration
 
 - kfc uses sql
 - kfc uses power-bi
@@ -41,6 +45,7 @@
 - nyc-taxi-analytics applies analytics-engineering
 - nyc-taxi-analytics applies ci-cd
 - nyc-taxi-analytics applies data-visualization
+- nyc-taxi-analytics applies dimensional-modeling
 
 - yelp-pipeline uses dagster
 - yelp-pipeline uses aws
@@ -73,6 +78,10 @@
 - azure-data-factory enables orchestration
 - azure-devops enables ci-cd
 - data-observability related data-quality | Observability is how you notice when quality slips
+- sql enables data-quality | validation and reconciliation queries
+- sql enables data-warehousing
+- sql enables root-cause-analysis | tracing a number back through the warehouse
+- root-cause-analysis related data-quality | Fixing bad data starts with finding where it went wrong
 
 # How data moves at Churchill Downs (the "Raw data → exec reports" route)
 - aws related snowflake | Source feeds land in S3 and load into Snowflake

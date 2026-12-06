@@ -45,3 +45,27 @@ section[id] {
     scroll-behavior: auto !important;
   }
 }
+
+/* Experience bullets the graph points at ("See in Experience"): a brief highlight, like
+   linking to a line on GitHub. The box-shadow widens it without shifting the text. */
+@keyframes exp-flash {
+  0%,
+  55% {
+    background-color: theme('colors.primary.500 / 18%');
+    box-shadow: 0 0 0 3px theme('colors.primary.500 / 18%');
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+.exp-flash {
+  animation: exp-flash 3s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .exp-flash {
+    animation-duration: 0.01s;
+    animation-delay: 2.5s;
+    animation-fill-mode: backwards;
+  }
+}

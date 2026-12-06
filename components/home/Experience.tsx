@@ -26,7 +26,13 @@ export default function Experience({ graph }: { graph: Graph | null }) {
           const first = job.roles[job.roles.length - 1]
           const last = job.roles[0]
           return (
-            <li key={job.company} className="relative">
+            // data-exp-company and data-nodes are what the graph's "See in Experience"
+            // links scroll to and highlight (components/graph/experienceProof.ts).
+            <li
+              key={job.company}
+              className="relative scroll-mt-24"
+              data-exp-company={job.graphIds[0]}
+            >
               <span
                 aria-hidden
                 className={`absolute -left-[1.85rem] top-1.5 h-3 w-3 rounded-full border-2 border-white dark:border-gray-950 ${
@@ -57,7 +63,9 @@ export default function Experience({ graph }: { graph: Graph | null }) {
                     {role.highlights.length > 0 && (
                       <ul className="mt-2 list-disc space-y-1.5 pl-5 text-gray-700 marker:text-gray-400 dark:text-gray-300">
                         {role.highlights.map((h) => (
-                          <li key={h}>{h}</li>
+                          <li key={h.text} data-nodes={h.nodes.join(' ')} className="rounded-sm">
+                            {h.text}
+                          </li>
                         ))}
                       </ul>
                     )}

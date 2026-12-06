@@ -3,12 +3,23 @@
 // `graphIds` link a company to its node in data/graph/nodes.yml: the section shows a
 // "Show in graph" link and lists the tools that node `uses` in edges.yml, so tools are
 // maintained in one place (the graph).
+//
+// Each highlight lists the graph `nodes` it is evidence for. When a visitor opens one of
+// those nodes in the graph, its card shows the `short` line under the company and a
+// "See in Experience" link that scrolls here and highlights the bullet. Tag only nodes the
+// company is connected to in edges.yml, so the line has a company row to sit under.
+
+export type Highlight = {
+  text: string
+  short: string // one line for the graph card
+  nodes: string[] // graph node ids this bullet is evidence for
+}
 
 export type Role = {
   title: string
   start: string // e.g. 'Oct 2024'
   end?: string // omit for a current role
-  highlights: string[]
+  highlights: Highlight[]
 }
 
 export type ExperienceEntry = {
@@ -28,11 +39,55 @@ const experience: ExperienceEntry[] = [
         title: 'Business Intelligence Quality Analyst',
         start: 'Oct 2024',
         highlights: [
-          'Own the release process across development, UAT and production for an enterprise Snowflake warehouse with 3,800+ dbt models, coordinating 95 production deployments in 2026 with CI and dbt Cloud deployment jobs.',
-          'Established BI data observability from the initial Metaplane rollout through the migration to Datadog, alerting on late or incomplete data in Snowflake and dbt while cutting metadata syncs from hourly to daily to lower Snowflake costs.',
-          'Led QA validation for moving a daily slot machine feed used in executive reporting and revenue audits from SFTP, SSIS and SQL Server to S3 and Snowflake, running both pipelines in parallel to within 1% variance before cutover.',
-          'Diagnosed double-counted hotel occupancy after a system cutover by tracing the metric from MicroStrategy through the warehouse to overlapping legacy and new-system bookings, giving engineering a reproducible case for the fix.',
-          'Used Python to extract custom T-SQL from 120 MicroStrategy reports and OLAP cubes and converted it to Snowflake SQL during a warehouse migration, preserving property-level marketing reporting.',
+          {
+            text: 'Own the release process across development, UAT and production for an enterprise Snowflake warehouse with 3,800+ dbt models, coordinating 95 production deployments in 2026 with CI and dbt Cloud deployment jobs.',
+            short: 'Own releases for 3,800+ dbt models: 95 production deployments in 2026',
+            nodes: ['dbt', 'snowflake', 'ci-cd', 'data-warehousing', 'analytics-engineering'],
+          },
+          {
+            text: 'Established BI data observability from the initial Metaplane rollout through the migration to Datadog, alerting on late or incomplete data in Snowflake and dbt while cutting metadata syncs from hourly to daily to lower Snowflake costs.',
+            short: 'Set up Snowflake and dbt alerting, from Metaplane through to Datadog',
+            nodes: [
+              'datadog',
+              'data-observability',
+              'data-quality',
+              'snowflake',
+              'dbt',
+              'data-migration',
+            ],
+          },
+          {
+            text: 'Led QA validation for moving a daily slot machine feed used in executive reporting and revenue audits from SFTP, SSIS and SQL Server to S3 and Snowflake, running both pipelines in parallel to within 1% variance before cutover.',
+            short: "Validated a slot machine feed's move to S3 and Snowflake within 1% variance",
+            nodes: ['aws', 'snowflake', 'data-quality', 'sql', 'data-migration'],
+          },
+          {
+            text: 'Diagnosed double-counted hotel occupancy after a system cutover by tracing the metric from MicroStrategy through the warehouse to overlapping legacy and new-system bookings, giving engineering a reproducible case for the fix.',
+            short: 'Traced double-counted hotel occupancy to overlapping bookings',
+            nodes: [
+              'microstrategy',
+              'data-quality',
+              'data-warehousing',
+              'sql',
+              'root-cause-analysis',
+            ],
+          },
+          {
+            text: 'Partner with business stakeholders to refine data requirements and deliver automated MicroStrategy reporting, analyzing historical data in SQL to recommend revised reporting criteria the business adopted.',
+            short: 'Recommended MicroStrategy reporting criteria the business adopted',
+            nodes: ['microstrategy', 'sql', 'data-visualization'],
+          },
+          {
+            text: 'Used Python to extract custom T-SQL from 120 MicroStrategy reports and OLAP cubes and converted it to Snowflake SQL during a warehouse migration, preserving property-level marketing reporting.',
+            short: "Moved 120 MicroStrategy reports' T-SQL to Snowflake SQL with Python",
+            nodes: ['python', 'microstrategy', 'snowflake', 'sql', 'data-migration'],
+          },
+          {
+            text: 'Restored production reporting for two properties after a vendor feed misstated historical wagers and machine counts, reconciling replacement files against independent sources, backfilling the affected dates and delivering validated, corrected reports to revenue auditors.',
+            short:
+              'Restored reporting after a vendor feed misstated wagers, reconciling and backfilling',
+            nodes: ['data-quality', 'root-cause-analysis'],
+          },
         ],
       },
     ],
@@ -47,9 +102,34 @@ const experience: ExperienceEntry[] = [
         start: 'Feb 2024',
         end: 'Oct 2024',
         highlights: [
-          'Refactored the Cloud FinOps reporting pipeline to an Azure-native design using Cost Management exports, Azure Data Factory, SQL Server and Power BI, standardizing cloud cost ingestion and reducing maintenance.',
-          'Led the migration of BI reporting from Domo to Power BI, introducing Git, Azure DevOps CI/CD pipelines and documentation standards for BI assets.',
-          'Joined Azure cost data to ServiceNow ownership records, so cloud spend could be analyzed by business unit, application and environment.',
+          {
+            text: 'Refactored the Cloud FinOps reporting pipeline to an Azure-native design using Cost Management exports, Azure Data Factory, SQL Server and Power BI, standardizing cloud cost ingestion and reducing maintenance.',
+            short: 'Rebuilt cloud cost reporting on Azure Data Factory and Power BI',
+            nodes: [
+              'cloud-finops',
+              'azure-data-factory',
+              'sql-server',
+              'power-bi',
+              'data-migration',
+            ],
+          },
+          {
+            text: 'Led the migration of BI reporting from Domo to Power BI, introducing Git, Azure DevOps CI/CD pipelines and documentation standards for BI assets.',
+            short: 'Led the Domo to Power BI migration, adding Git and CI/CD',
+            nodes: [
+              'domo',
+              'power-bi',
+              'azure-devops',
+              'ci-cd',
+              'data-visualization',
+              'data-migration',
+            ],
+          },
+          {
+            text: 'Joined Azure cost data to ServiceNow ownership records, so cloud spend could be analyzed by business unit, application and environment.',
+            short: 'Joined cloud costs to ServiceNow ownership records',
+            nodes: ['cloud-finops'],
+          },
         ],
       },
       {
@@ -57,8 +137,16 @@ const experience: ExperienceEntry[] = [
         start: 'Jan 2022',
         end: 'Feb 2024',
         highlights: [
-          'Built an end-to-end Azure cloud cost reporting pipeline covering $1M+ in annual spend across global markets: Python batch ingestion on Azure DevOps pipelines, SQL Server for storage, and Domo for reporting.',
-          'Developed SQL Server stored procedures and layered staging and curated tables for Azure consumption, reservation and billing data.',
+          {
+            text: 'Built an end-to-end Azure cloud cost reporting pipeline covering $1M+ in annual spend across global markets: Python batch ingestion on Azure DevOps pipelines, SQL Server for storage, and Domo for reporting.',
+            short: 'Built a cloud cost pipeline covering $1M+ in annual spend',
+            nodes: ['cloud-finops', 'python', 'azure-devops', 'sql-server', 'domo'],
+          },
+          {
+            text: 'Developed SQL Server stored procedures and layered staging and curated tables for Azure consumption, reservation and billing data.',
+            short: 'Wrote SQL Server stored procedures and layered staging tables',
+            nodes: ['sql-server', 'sql'],
+          },
         ],
       },
     ],
@@ -73,8 +161,16 @@ const experience: ExperienceEntry[] = [
         start: 'Jan 2020',
         end: 'Dec 2021',
         highlights: [
-          'Built a network operations center scorecard tracking help desk ticket response and resolution times, giving leadership the trend data they used to improve both.',
-          'Developed a multi-source Power BI dashboard using SQL and Power Automate to track an infrastructure upgrade across 3,800+ restaurants.',
+          {
+            text: 'Built a network operations center scorecard tracking help desk ticket response and resolution times, giving leadership the trend data they used to improve both.',
+            short: 'Built a help desk scorecard for the network operations center',
+            nodes: ['data-visualization'],
+          },
+          {
+            text: 'Developed a multi-source Power BI dashboard using SQL and Power Automate to track an infrastructure upgrade across 3,800+ restaurants.',
+            short: 'Tracked an upgrade across 3,800+ restaurants in Power BI',
+            nodes: ['power-bi', 'sql', 'power-automate', 'data-visualization'],
+          },
         ],
       },
       { title: 'Intern', start: 'Mar 2019', end: 'Jan 2020', highlights: [] },
