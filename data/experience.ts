@@ -75,12 +75,19 @@ const experience: ExperienceEntry[] = [
           {
             text: 'Partner with business stakeholders to refine data requirements and deliver automated MicroStrategy reporting, analyzing historical data in SQL to recommend revised reporting criteria the business adopted.',
             short: 'Recommended MicroStrategy reporting criteria the business adopted',
-            nodes: ['microstrategy', 'sql', 'data-visualization'],
+            nodes: ['microstrategy', 'sql', 'data-visualization', 'business-intelligence'],
           },
           {
             text: 'Used Python to extract custom T-SQL from 120 MicroStrategy reports and OLAP cubes and converted it to Snowflake SQL during a warehouse migration, preserving property-level marketing reporting.',
             short: "Moved 120 MicroStrategy reports' T-SQL to Snowflake SQL with Python",
-            nodes: ['python', 'microstrategy', 'snowflake', 'sql', 'data-migration'],
+            nodes: [
+              'python',
+              'microstrategy',
+              'snowflake',
+              'sql',
+              'data-migration',
+              'business-intelligence',
+            ],
           },
           {
             text: 'Restored production reporting for two properties after a vendor feed misstated historical wagers and machine counts, reconciling replacement files against independent sources, backfilling the affected dates and delivering validated, corrected reports to revenue auditors.',
@@ -111,6 +118,7 @@ const experience: ExperienceEntry[] = [
               'sql-server',
               'power-bi',
               'data-migration',
+              'business-intelligence',
             ],
           },
           {
@@ -123,6 +131,7 @@ const experience: ExperienceEntry[] = [
               'ci-cd',
               'data-visualization',
               'data-migration',
+              'business-intelligence',
             ],
           },
           {
@@ -164,12 +173,18 @@ const experience: ExperienceEntry[] = [
           {
             text: 'Built a network operations center scorecard tracking help desk ticket response and resolution times, giving leadership the trend data they used to improve both.',
             short: 'Built a help desk scorecard for the network operations center',
-            nodes: ['data-visualization'],
+            nodes: ['data-visualization', 'business-intelligence'],
           },
           {
             text: 'Developed a multi-source Power BI dashboard using SQL and Power Automate to track an infrastructure upgrade across 3,800+ restaurants.',
             short: 'Tracked an upgrade across 3,800+ restaurants in Power BI',
-            nodes: ['power-bi', 'sql', 'power-automate', 'data-visualization'],
+            nodes: [
+              'power-bi',
+              'sql',
+              'power-automate',
+              'data-visualization',
+              'business-intelligence',
+            ],
           },
         ],
       },

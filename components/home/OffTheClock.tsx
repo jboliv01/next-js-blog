@@ -1,5 +1,5 @@
 import GraphLink from '@/components/graph/GraphLink'
-import { DOMAIN_BG, PALETTE_VARS_CLASS, type Graph, type GraphNode } from '@/components/graph/types'
+import { DOMAIN_BG, type Graph, type GraphNode } from '@/components/graph/types'
 
 // Books, games and interests, read from the graph (data/graph/nodes.yml) so there is one
 // place to update them. Every item jumps to its node in the graph.
@@ -26,10 +26,10 @@ export default function OffTheClock({ graph }: { graph: Graph | null }) {
   ].filter((g) => g.items.length > 0)
 
   return (
-    <div className={`grid gap-8 sm:grid-cols-2 ${PALETTE_VARS_CLASS}`}>
+    <div className="grid gap-8 sm:grid-cols-2">
       {groups.map((g) => (
         <div key={g.title}>
-          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
             {g.title}
           </h3>
           <ul className="flex flex-wrap gap-2">

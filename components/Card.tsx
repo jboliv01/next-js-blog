@@ -79,7 +79,7 @@ const Card: React.FC<CardProps> = ({ title, description, imgSrcs = [], links = [
                 href={l.href}
                 className={
                   i === 0
-                    ? 'inline-flex items-center rounded-md bg-primary-500 px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600'
+                    ? 'inline-flex items-center rounded-md bg-primary-500 px-3.5 py-1.5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-600'
                     : 'inline-flex items-center rounded-md border border-gray-300 px-3.5 py-1.5 text-sm font-medium text-gray-800 transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-gray-700 dark:text-gray-200 dark:hover:text-primary-400'
                 }
               >

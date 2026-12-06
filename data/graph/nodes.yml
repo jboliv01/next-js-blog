@@ -56,6 +56,7 @@ concept:
   - { id: data-observability, label: Data Observability }
   - { id: cloud-finops, label: Cloud FinOps }
   - { id: data-migration, label: Data Migration }
+  - { id: business-intelligence, label: Business Intelligence }
   - { id: root-cause-analysis, label: Root Cause Analysis }
 
 project:
