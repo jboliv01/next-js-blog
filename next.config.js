@@ -73,6 +73,13 @@ module.exports = () => {
         },
       ],
     },
+    // The old About and Projects pages are now sections of the landing page.
+    async redirects() {
+      return [
+        { source: '/about', destination: '/#about', permanent: true },
+        { source: '/projects', destination: '/#projects', permanent: true },
+      ]
+    },
     async headers() {
       return [
         {

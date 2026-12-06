@@ -1,9 +1,10 @@
 /** @type {import("pliny/config").PlinyConfig } */
 const siteMetadata = {
-  title: 'Data Engineering Blog',
+  title: 'Jonah Oliver',
   author: 'Jonah Oliver',
-  headerTitle: 'Data Deep Dives',
-  description: 'All things Data Engineering',
+  headerTitle: 'Jonah Oliver',
+  description:
+    'Data professional in Louisville, Kentucky, working on data quality, dbt and Snowflake. A map of my work, projects and the books and games in between.',
   language: 'en-us',
   theme: 'system', // system, dark or light
   siteUrl: 'https://jonahboliver.com',
@@ -33,11 +34,6 @@ const siteMetadata = {
     // googleAnalytics: {
     //   googleAnalyticsId: '', // e.g. G-XXXXXXX
     // },
-  },
-  newsletter: {
-    // supports mailchimp, buttondown, convertkit, klaviyo, revue, emailoctopus
-    // Please add your .env file and modify it according to your selection
-    provider: 'emailoctopus',
   },
   comments: {
     // If you want to use an analytics provider you have to add it to the
