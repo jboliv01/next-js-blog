@@ -83,6 +83,7 @@
 - business-intelligence related data-visualization | Dashboards and reports are how BI reaches people
 - domo enables data-visualization
 - datadog enables data-observability
+- datadog enables data-quality | Alerts on late or incomplete data
 - azure-data-factory enables orchestration
 - azure-devops enables ci-cd
 - data-observability related data-quality | Observability is how you notice when quality slips

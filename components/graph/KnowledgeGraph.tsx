@@ -57,33 +57,36 @@ const LEGEND_SHORT: Record<Domain, string> = { work: 'Work', craft: 'Tech', life
 
 const radiusFor = (n: { weight: number }) => 5 + Math.min(11, Math.sqrt(n.weight) * 2.2)
 
-// Curated routes, called "tours" in the interface ("Take a tour"), shown
-// as buttons with the graph (kept to a handful, so the row stays
-// scannable). Each runs through its stops in order, taking the shortest path between
-// consecutive stops, so routes follow the data; consecutive stops here are all directly
-// connected. Labels are a word or two of plain language. `notes` caption a stop in the route panel for this route's story, in place of
-// the edge note. Keep them to a few words: the panel is a signpost, and the detail lives in
-// Experience (routes with `detail` link down to it). Clicking the active route returns to
-// the whole map.
+// Curated routes, called "tours" in the interface ("Take a tour"), shown as buttons with
+// the graph (kept to a handful, so the row stays scannable). Each runs through its stops in
+// order, taking the shortest path between consecutive stops; consecutive stops here are all
+// directly connected, so routes follow the data. Labels are a word or two of plain language.
+// Per stop, a tour can override the panel's wording: `notes` replace the edge note (keep
+// them to a few words; the detail lives further down the page) and `rels` replace the
+// relationship ("loads into" rather than "related to"), so a tour can read like a story.
+// `detail` links down to the section that tells it in full. Clicking the active tour returns
+// to the whole map.
 type Route = {
   id: string
   label: string
   stops: string[]
   blurb: string
   notes?: Record<string, string>
-  detail?: boolean
+  rels?: Record<string, string>
+  detail?: { label: string; section: string }
 }
+const EXPERIENCE_DETAIL = { label: 'The full story is in Experience', section: 'experience' }
 const ROUTES: Route[] = [
   {
     id: 'career',
     label: 'My Career',
     stops: ['kfc', 'power-bi', 'yum-brands', 'ci-cd', 'churchill-downs', 'dbt'],
-    blurb: 'KFC to Yum! to Churchill Downs.',
-    detail: true,
+    blurb: 'From restaurant dashboards to owning releases for a 3,800+ model warehouse.',
+    detail: EXPERIENCE_DETAIL,
     notes: {
-      kfc: 'Site reliability engineer.',
+      kfc: 'Site reliability engineer: a NOC scorecard and an upgrade tracker for 3,800+ restaurants.',
       'power-bi': 'Carried from KFC to Yum!.',
-      'yum-brands': 'Built and rebuilt cloud cost reporting.',
+      'yum-brands': 'Built cloud cost reporting for $1M+ in annual spend.',
       'ci-cd': 'Brought Git and CI/CD to BI work.',
       'churchill-downs': '95 production deployments in 2026.',
       dbt: 'Releases for 3,800+ models.',
@@ -103,55 +106,73 @@ const ROUTES: Route[] = [
     },
   },
   {
-    id: 'migration',
-    label: 'Migrations',
-    stops: ['domo', 'yum-brands', 'data-migration', 'churchill-downs', 'snowflake'],
-    blurb: 'Five moves from legacy to modern, across two jobs.',
-    detail: true,
+    id: 'projects',
+    label: 'My Projects',
+    stops: ['aws', 'yelp-pipeline', 'dbt', 'nyc-taxi-analytics', 'data-visualization'],
+    blurb: 'End-to-end pipelines and warehouses built outside the day job.',
+    detail: { label: 'See the write-ups in Projects', section: 'projects' },
+    rels: {
+      'yelp-pipeline': 'powers',
+      dbt: 'modeled with',
+      'nyc-taxi-analytics': 'also used in',
+      'data-visualization': 'ends in',
+    },
     notes: {
-      domo: 'The BI platform Yum! moved off.',
-      'yum-brands': 'Domo to Power BI, with Git and CI/CD.',
-      'data-migration': 'The thread through both jobs.',
-      'churchill-downs': 'Moved feeds, report SQL and monitoring.',
-      snowflake: 'Old and new matched within 1%.',
+      aws: 'S3 storage and an EMR cluster for the Yelp build.',
+      'yelp-pipeline': 'Dagster, Spark and DuckDB over the ~8GB Yelp dataset.',
+      dbt: 'Staging and mart models in both projects.',
+      'nyc-taxi-analytics': 'NYC taxi trips in BigQuery, loaded with Mage.',
+      'data-visualization': 'Looker Studio and Streamlit dashboards on top.',
     },
   },
   {
     id: 'trust',
     label: 'Data Engineering',
-    stops: [
-      'aws',
-      'snowflake',
-      'dbt',
-      'datadog',
-      'data-observability',
-      'data-quality',
-      'microstrategy',
-    ],
+    stops: ['aws', 'snowflake', 'dbt', 'datadog', 'data-quality', 'microstrategy'],
     blurb: 'From a raw feed to a report auditors rely on.',
-    detail: true,
-    notes: {
-      aws: 'Source feeds land in S3.',
-      snowflake: 'The enterprise warehouse.',
-      dbt: '3,800+ models, released with CI.',
-      datadog: 'Alerts on late or incomplete data.',
-      'data-observability': 'From Metaplane through to Datadog.',
-      'data-quality': 'Parallel runs matched within 1%.',
-      microstrategy: 'Reports for executives and auditors.',
+    detail: EXPERIENCE_DETAIL,
+    rels: {
+      snowflake: 'loads into',
+      dbt: 'transformed by',
+      datadog: 'monitored by',
+      'data-quality': 'validated for',
+      microstrategy: 'served in',
     },
-  },
-  {
-    id: 'fun',
-    label: 'Day job → Elden Ring',
-    stops: ['churchill-downs', 'elden-ring'],
-    blurb: 'By way of data modeling and two books.',
+    notes: {
+      aws: 'Raw feeds land here, including the daily slot machine feed.',
+      snowflake: 'The enterprise data warehouse.',
+      dbt: '3,800+ models, deployed with CI.',
+      datadog: 'Freshness and completeness alerts, moved off Metaplane.',
+      'data-quality': 'Parallel runs matched within 1% before cutover.',
+      microstrategy: 'Executive and revenue-audit reporting.',
+    },
   },
 ]
 
-// What a first-time visitor sees: the route from the day job to a favorite game.
-// It runs through data modeling, a book about it, and Piranesi, so one view shows
-// both what I do and who I am.
-const DEFAULT_ROUTE = ROUTES.find((r) => r.id === 'fun')!
+// What a first-time visitor sees, and not one of the tour buttons: the route from the day
+// job to a favorite game. It runs through data modeling, a book about it, and Greek myth,
+// so one view shows both what I do and who I am. Every stop is listed, so the route is
+// fixed rather than whatever the shortest path happens to be.
+const DEFAULT_ROUTE: Route = {
+  id: 'opening',
+  label: 'Day job → Hades',
+  stops: [
+    'churchill-downs',
+    'data-warehousing',
+    'dimensional-modeling',
+    'mixed-model-arts',
+    'reading',
+    'the-odyssey',
+    'greek-mythology',
+    'hades',
+  ],
+  blurb: 'How my work connects to the rest of my life, by way of data modeling and Greek myth.',
+  notes: {
+    'the-odyssey': 'Read this year, in the Fagles translation.',
+    'greek-mythology': 'Also behind The Iliad and The Song of Achilles.',
+    hades: 'A favorite game, set in the Greek underworld.',
+  },
+}
 
 type Adjacency = Map<string, { source: string; target: string }[]>
 
@@ -800,7 +821,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   )
 
   const routeFor = (via: string[] | null) =>
-    via ? ROUTES.find((r) => r.stops.join(',') === via.join(',')) : undefined
+    via ? [...ROUTES, DEFAULT_ROUTE].find((r) => r.stops.join(',') === via.join(',')) : undefined
   const activeRoute = path ? routeFor(stops) : undefined
   const routeName = (via: string[]) =>
     routeFor(via)?.label ?? `${byId.get(via[0])?.label} → ${byId.get(via[via.length - 1])?.label}`
@@ -1598,8 +1619,10 @@ function PathView({
                 }`}
               />
               <div className="leading-snug">
-                {h.rel && (
-                  <span className="text-xs text-gray-500 dark:text-gray-400">{h.rel} </span>
+                {(route?.rels?.[h.id] ?? h.rel) && (
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    {route?.rels?.[h.id] ?? h.rel}{' '}
+                  </span>
                 )}
                 <button
                   type="button"
@@ -1624,18 +1647,18 @@ function PathView({
       </ol>
       {route?.detail && (
         <a
-          href="/#experience"
+          href={`/#${route.detail.section}`}
           onClick={(e) => {
-            // Scroll in place when Experience is on this page; the href covers /graph.
+            // Scroll in place when the section is on this page; the href covers /graph.
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
-            const el = document.getElementById('experience')
+            const el = document.getElementById(route.detail!.section)
             if (!el) return
             e.preventDefault()
             el.scrollIntoView({ behavior: 'auto', block: 'start' })
           }}
           className="mt-4 inline-block text-[13px] font-medium text-primary-500 hover:underline dark:text-primary-400"
         >
-          The full story is in Experience ↓
+          {route.detail.label} ↓
         </a>
       )}
     </div>

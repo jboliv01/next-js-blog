@@ -113,8 +113,10 @@ export type GraphFocusDetail = {
 // the full window width and one screen's height (less the header), the canvas fills it,
 // and the intro, routes and panel are laid over it on a grid aligned with the site column.
 // The body clips horizontal overflow, because 100vw includes the scrollbar's width.
+// 4.25rem is the header's height, so the tour bar sits on the first screen; the 520px floor
+// keeps that true for short laptop windows with browser toolbars.
 export const HERO_ROOT_CLASS =
-  'relative xl:left-1/2 xl:h-[calc(100svh_-_4.5rem)] xl:max-h-[920px] xl:min-h-[640px] xl:w-screen xl:-translate-x-1/2'
+  'relative xl:left-1/2 xl:h-[calc(100svh_-_4.25rem)] xl:max-h-[920px] xl:min-h-[520px] xl:w-screen xl:-translate-x-1/2'
 // Not positioned, so the absolutely positioned canvas resolves against the root.
 export const HERO_INNER_CLASS =
   'flex flex-col xl:pointer-events-none xl:mx-auto xl:grid xl:h-full xl:max-w-5xl xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[auto_minmax(0,1fr)_auto] xl:gap-x-8 xl:gap-y-4 xl:py-6'
