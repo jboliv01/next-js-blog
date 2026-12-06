@@ -639,14 +639,17 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     }
   }, [])
 
-  // While the layout is still moving, keep the whole graph in view on every tick
-  // (until the visitor zooms themselves). Once it settles, frame what matters:
-  // the deep-linked path or node, or the default selection with its neighbours.
+  // While the layout is still moving, keep framing what will be shown on every tick (until
+  // the visitor zooms themselves). Once it settles, frame it for good: the deep-linked path
+  // or node, or the opening route.
   const fittedRef = useRef(false)
   useEffect(() => {
-    if (tick > 10 && !settled && !userZoomed.current) {
+    if (tick > 2 && !settled && !userZoomed.current) {
       fittedRef.current = true
-      fit(false, undefined, true)
+      // Frame what will be shown (the opening route, or a deep-linked tour) in the area the
+      // intro and panel leave free from the first frames, so the moving layout never sits
+      // behind the text and the view doesn't jump when it settles.
+      fit(false, path ?? (spot ? [...spot.lit] : undefined))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick])
@@ -841,19 +844,17 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
 
   const nodeOpacity = (id: string) => {
     if (spot) {
-      if (!settled) return 1
       if (!spot.lit.has(id)) return 0.15
       return spotStrong(id) ? 1 : spotDimmed(id) ? 0.3 : 0.65
     }
     // The whole map shows at full strength until the layout settles; then the route takes over.
-    if (pathSet && !settled) return 1
     // Off-route nodes stay faintly visible, so the rest of the map reads as context.
     if (pathSet) return pathSet.has(id) ? 1 : 0.25
     if (neighborIds) return neighborIds.has(id) ? 1 : 0.18
     return 1
   }
   const linkOpacity = (l: SimLink) => {
-    if (pathSet || spot) return settled ? 0.08 : 0.45
+    if (pathSet || spot) return 0.08
     if (focusId) return l.source === focusId || l.target === focusId ? 0.9 : 0.08
     return 0.45
   }
