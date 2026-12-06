@@ -354,7 +354,10 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   const [returnTo, setReturnTo] = useState<string[] | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   // In a spotlight, the hub whose block the visitor is hovering in the panel.
-  const [spotFocus, setSpotFocus] = useState<string | null>(null)
+  const [spotHover, setSpotFocus] = useState<string | null>(null)
+  // In a spotlight, the hub the visitor clicked in the panel: the view zooms into it.
+  const [spotPinned, setSpotPinned] = useState<string | null>(null)
+  const spotFocus = spotHover ?? spotPinned
   // A route draws itself stop by stop: its lines mount undrawn (keyed by drawId) and
   // routeDrawn flips a moment later, which runs their CSS transitions.
   const [drawId, setDrawId] = useState(0)
@@ -543,7 +546,37 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       })
     }
     const target = (d: SimNode) => spine.get(d.id) ?? seed[DOMAIN_OF[d.type] ?? 'craft']
-    const pull = (d: SimNode) => (spine.has(d.id) ? 0.3 : d.degree === 0 ? 0.35 : 0.04)
+    // Clusters with no link to the main graph (Music and its records, say) have nothing
+    // holding them, so repulsion pushes them far off and the view has to zoom right out to
+    // show them. Pull those firmly toward their family, like single unlinked nodes.
+    const island = new Set<string>()
+    {
+      const nbrs = new Map<string, string[]>()
+      for (const l of links) {
+        nbrs.set(l.source, [...(nbrs.get(l.source) ?? []), l.target])
+        nbrs.set(l.target, [...(nbrs.get(l.target) ?? []), l.source])
+      }
+      const seen = new Set<string>()
+      const comps: string[][] = []
+      for (const n of nodes) {
+        if (seen.has(n.id)) continue
+        const comp = [n.id]
+        seen.add(n.id)
+        for (let i = 0; i < comp.length; i++) {
+          for (const m of nbrs.get(comp[i]) ?? []) {
+            if (!seen.has(m)) {
+              seen.add(m)
+              comp.push(m)
+            }
+          }
+        }
+        comps.push(comp)
+      }
+      const largest = Math.max(...comps.map((c) => c.length))
+      for (const c of comps) if (c.length < largest) for (const id of c) island.add(id)
+    }
+    const pull = (d: SimNode) =>
+      spine.has(d.id) ? 0.3 : d.degree === 0 ? 0.35 : island.has(d.id) ? 0.15 : 0.04
     for (const n of nodes) {
       const [sx, sy] = target(n)
       n.x = sx + (Math.random() - 0.5) * 80
@@ -557,7 +590,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
         forceLink<SimNode, { source: SimNode; target: SimNode; rel: string }>(
           links.map((l) => ({ source: l.sourceNode, target: l.targetNode, rel: l.rel }))
         )
-          .distance((l) => (l.rel === 'part_of' ? 40 : 70))
+          .distance((l) => (l.rel === 'part_of' ? 52 : 70))
           .strength(0.5)
       )
       .force('charge', forceManyBody().strength(-320))
@@ -690,6 +723,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       setReturnTo((prev) => (id ? leaving ?? prev : null))
       setStops(null)
       setSpotFocus(null)
+      setSpotPinned(null)
       setQuery('')
       setSearchOpen(false)
       setPickingFrom(null)
@@ -710,6 +744,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       setSelectedId(spot ? null : via[0])
       setPath(p)
       setSpotFocus(null)
+      setSpotPinned(null)
       setRouteDrawn(false)
       setDrawId((d) => d + 1)
       setStops(via)
@@ -741,8 +776,15 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     () => (isSpotlight(stops) ? spotlightOf(adjacency, stops!) : null),
     [stops, adjacency]
   )
+  // Zoom into one hub of a spotlight (or back out to all of it).
+  const pinSpot = (hub: string | null) => {
+    if (!spot) return
+    setSpotPinned(hub)
+    fit(true, hub ? [hub, ...(spot.sats.get(hub) ?? [])] : [...spot.lit])
+  }
   reframeRef.current = () => {
     if (path) fit(true, path)
+    else if (spot && spotPinned) fit(true, [spotPinned, ...(spot.sats.get(spotPinned) ?? [])])
     else if (spot) fit(true, [...spot.lit])
     else if (selectedId) centerOn(selectedId)
     else fit(true)
@@ -1078,7 +1120,19 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     isEmphasised(n.id) || neighborIds?.has(n.id) || spot?.lit.has(n.id) || n.label.length <= 26
       ? n.label
       : `${n.label.slice(0, 24)}…`
-  const labelSide = new Map<string, 'below' | 'above'>()
+  // Label size in graph units. Labels scale with the zoom, so when a tour or spotlight is
+  // framed far out they would shrink to a few pixels; lit and on-route labels keep a minimum
+  // size on screen instead (hubs larger).
+  const labelSize = (n: GraphNode) => {
+    const base = isSecondary(n.id) ? 10 : 11
+    const k = transform.k || 1
+    if (spot?.hubs.includes(n.id)) return Math.max(base, 13.5 / k)
+    if (spot?.lit.has(n.id)) return Math.max(base, (isSecondary(n.id) ? 10.5 : 11.5) / k)
+    if (pathSet?.has(n.id)) return Math.max(base, 11.5 / k)
+    return base
+  }
+  type Side = 'below' | 'above' | 'right' | 'left'
+  const labelSide = new Map<string, Side>()
   if (laidOut) {
     const candidates = nodes
       .filter((n) => visibleIds.has(n.id))
@@ -1104,22 +1158,42 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1])
     for (const { n, prio } of candidates) {
       const r = radiusFor(n)
-      const half = (labelText(n).length * 6.1 + 4) / 2
+      const fs = labelSize(n)
+      const half = (labelText(n).length * fs * 0.56 + 4) / 2
       const below: [number, number, number, number] = [
         n.x - half,
         n.y + r + 2,
         n.x + half,
-        n.y + r + 15,
+        n.y + r + 4 + fs * 1.2,
       ]
       const above: [number, number, number, number] = [
         n.x - half,
-        n.y - r - 15,
+        n.y - r - 4 - fs * 1.2,
         n.x + half,
         n.y - r - 2,
       ]
-      const side = !hits(below) ? 'below' : !hits(above) ? 'above' : prio === 3 ? 'below' : null
-      if (!side) continue
-      placed.push(side === 'below' ? below : above)
+      const right: [number, number, number, number] = [
+        n.x + r + 3,
+        n.y - fs * 0.6,
+        n.x + r + 5 + half * 2,
+        n.y + fs * 0.6,
+      ]
+      const left: [number, number, number, number] = [
+        n.x - r - 5 - half * 2,
+        n.y - fs * 0.6,
+        n.x - r - 3,
+        n.y + fs * 0.6,
+      ]
+      const options: [Side, [number, number, number, number]][] = [
+        ['below', below],
+        ['above', above],
+        ['right', right],
+        ['left', left],
+      ]
+      const free = options.find(([, box]) => !hits(box))
+      const [side, box] = free ?? (prio === 3 ? options[0] : [null, null])
+      if (!side || !box) continue
+      placed.push(box)
       labelSide.set(n.id, side)
     }
   }
@@ -1282,14 +1356,25 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                         />
                         {side && (
                           <text
-                            y={side === 'below' ? r + 12 : -(r + 5)}
-                            textAnchor="middle"
-                            className={`pointer-events-none font-medium ${
+                            x={side === 'right' ? r + 4 : side === 'left' ? -(r + 4) : 0}
+                            y={
+                              side === 'below'
+                                ? r + labelSize(n) + 1
+                                : side === 'above'
+                                  ? -(r + 5)
+                                  : labelSize(n) * 0.35
+                            }
+                            textAnchor={
+                              side === 'right' ? 'start' : side === 'left' ? 'end' : 'middle'
+                            }
+                            className={`pointer-events-none ${
+                              spot?.hubs.includes(n.id) ? 'font-bold' : 'font-medium'
+                            } ${
                               isSecondary(n.id)
-                                ? 'fill-gray-600 text-[10px] dark:fill-gray-300'
-                                : 'fill-gray-800 text-[11px] dark:fill-gray-200'
+                                ? 'fill-gray-600 dark:fill-gray-300'
+                                : 'fill-gray-800 dark:fill-gray-200'
                             }`}
-                            style={{ paintOrder: 'stroke' }}
+                            style={{ paintOrder: 'stroke', fontSize: labelSize(n) }}
                             stroke="var(--kg-halo)"
                             strokeWidth={3}
                           >
@@ -1402,7 +1487,9 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                 spot={spot}
                 byId={byId}
                 focus={spotFocus}
+                pinned={spotPinned}
                 onFocus={setSpotFocus}
+                onPin={pinSpot}
                 onPick={(id) => selectNode(id, true)}
               />
             ) : path && selected ? (
@@ -1836,19 +1923,32 @@ function SpotlightView({
   spot,
   byId,
   focus,
+  pinned,
   onFocus,
+  onPin,
   onPick,
 }: {
   route: Route
   spot: ReturnType<typeof spotlightOf>
   byId: Map<string, GraphNode>
   focus: string | null
+  pinned: string | null
   onFocus: (hub: string | null) => void
+  onPin: (hub: string | null) => void
   onPick: (id: string) => void
 }) {
   const shared = [...spot.shared].map((id) => byId.get(id)?.label).filter(Boolean)
   return (
     <div>
+      {pinned && (
+        <button
+          type="button"
+          onClick={() => onPin(null)}
+          className="mb-1 text-xs font-medium text-primary-500 hover:underline dark:text-primary-400"
+        >
+          ← All {route.label.replace(/^My /, '').toLowerCase()}
+        </button>
+      )}
       <h2 className="text-lg font-bold leading-snug text-gray-900 dark:text-gray-100">
         {route.label}
       </h2>
@@ -1878,10 +1978,14 @@ function SpotlightView({
             >
               <button
                 type="button"
-                onClick={() => onPick(hub)}
+                onClick={() => onPin(pinned === hub ? null : hub)}
+                title={pinned === hub ? 'Show them all again' : `Zoom into ${node.label}`}
                 className="text-left font-semibold text-gray-900 underline-offset-2 hover:underline dark:text-gray-100"
               >
                 {node.label}
+                <span aria-hidden className="ml-1 text-xs font-normal text-gray-500">
+                  {pinned === hub ? '−' : '+'}
+                </span>
               </button>
               {route.notes?.[hub] && (
                 <p className="mt-0.5 text-[13px] leading-snug text-gray-600 dark:text-gray-400">
