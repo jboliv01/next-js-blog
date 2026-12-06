@@ -1,6 +1,7 @@
 import type { Authors } from 'contentlayer/generated'
 import Image from '@/components/Image'
 import Link from '@/components/Link'
+import { INTRO_NAME_ID } from '@/components/HeaderWordmark'
 import SocialIcon from '@/components/social-icons'
 
 type Props = { author: Authors }
@@ -22,7 +23,10 @@ export default function Intro({ author }: Props) {
         />
       )}
       <div className="space-y-3">
-        <h1 className="text-4xl font-extrabold tracking-tight text-gray-900 dark:text-gray-100 sm:text-5xl xl:text-4xl">
+        <h1
+          id={INTRO_NAME_ID}
+          className="text-4xl font-extrabold tracking-tight text-gray-900 dark:text-gray-100 sm:text-5xl xl:text-4xl"
+        >
           {name}
         </h1>
         {occupation && (

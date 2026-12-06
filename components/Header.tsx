@@ -1,5 +1,5 @@
-import siteMetadata from '@/data/siteMetadata'
 import headerNavLinks from '@/data/headerNavLinks'
+import HeaderWordmark from './HeaderWordmark'
 import Link from './Link'
 import MobileNav from './MobileNav'
 import ThemeSwitch from './ThemeSwitch'
@@ -9,13 +9,7 @@ import ThemeSwitch from './ThemeSwitch'
 const Header = () => {
   return (
     <header className="sticky top-0 z-30 -mx-4 flex items-center justify-between bg-white px-4 py-5 dark:bg-gray-950 sm:-mx-6 sm:px-6 xl:-mx-0 xl:px-0">
-      <Link
-        href="/"
-        aria-label={`${siteMetadata.headerTitle}, home`}
-        className="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-100"
-      >
-        {siteMetadata.headerTitle}
-      </Link>
+      <HeaderWordmark />
       <div className="flex items-center space-x-4 leading-5 sm:space-x-6">
         {headerNavLinks.map((link) => (
           <Link
