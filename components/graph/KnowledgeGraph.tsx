@@ -57,7 +57,7 @@ const LEGEND_SHORT: Record<Domain, string> = { work: 'Work', craft: 'Tech', life
 
 const radiusFor = (n: { weight: number }) => 5 + Math.min(11, Math.sqrt(n.weight) * 2.2)
 
-// Curated routes, called "tours" in the interface ("Take a tour", "Tour · 6 stops"), shown
+// Curated routes, called "tours" in the interface ("Take a tour"), shown
 // as buttons with the graph (four at most, so the row stays
 // scannable). Each runs through its stops in order, taking the shortest path between
 // consecutive stops, so routes follow the data; consecutive stops here are all directly
@@ -1553,10 +1553,7 @@ function PathView({
   const last = byId.get(path[path.length - 1])
   return (
     <div>
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-        {route ? `Tour · ${path.length} stops` : `Connection · ${path.length - 1} steps`}
-      </p>
-      <h2 className="mt-1 text-lg font-bold leading-snug text-gray-900 dark:text-gray-100">
+      <h2 className="text-lg font-bold leading-snug text-gray-900 dark:text-gray-100">
         {route ? (
           route.label
         ) : (
