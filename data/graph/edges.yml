@@ -1,0 +1,80 @@
+# Knowledge graph edges, one per line: "<from> <relationship> <to>"
+# Put a note after " | ". `related` edges must have one.
+# Blog posts add their own `covers` edges through the `entities` field in their frontmatter.
+
+# --- Work ---
+- churchill-downs uses dbt
+- churchill-downs uses snowflake
+- churchill-downs uses microstrategy
+- churchill-downs uses python
+- churchill-downs applies data-quality
+- churchill-downs applies ci-cd
+- churchill-downs applies analytics-engineering
+- churchill-downs applies data-warehousing
+
+# --- Projects ---
+- nyc-taxi-analytics uses mage
+- nyc-taxi-analytics uses gcp
+- nyc-taxi-analytics uses bigquery
+- nyc-taxi-analytics uses dbt
+- nyc-taxi-analytics uses looker-studio
+- nyc-taxi-analytics applies analytics-engineering
+- nyc-taxi-analytics applies ci-cd
+- nyc-taxi-analytics applies data-visualization
+
+- yelp-pipeline uses dagster
+- yelp-pipeline uses aws
+- yelp-pipeline uses apache-spark
+- yelp-pipeline uses duckdb
+- yelp-pipeline uses motherduck
+- yelp-pipeline uses dbt
+- yelp-pipeline uses streamlit
+- yelp-pipeline uses python
+- yelp-pipeline applies orchestration
+- yelp-pipeline applies batch-processing
+- yelp-pipeline applies distributed-computing
+
+# --- Tools and concepts ---
+- dbt enables analytics-engineering
+- dbt enables data-quality | dbt tests
+- snowflake enables data-warehousing
+- bigquery enables data-warehousing
+- motherduck enables data-warehousing
+- mage enables orchestration
+- dagster enables orchestration
+- terraform enables infrastructure-as-code
+- apache-spark enables distributed-computing
+- microstrategy enables data-visualization
+- looker-studio enables data-visualization
+- streamlit enables data-visualization
+- bigquery related gcp | BigQuery is GCP's data warehouse
+- motherduck related duckdb | MotherDuck is DuckDB in the cloud
+- dimensional-modeling related data-warehousing | The design method behind most warehouses
+
+# --- Books and games ---
+- piranesi part_of reading
+- count-of-monte-cristo part_of reading
+- mixed-model-arts part_of reading
+- the-odyssey part_of reading
+- the-iliad part_of reading
+- tomorrow-x3 part_of reading
+- song-of-achilles part_of reading
+
+- resident-evil part_of video-games
+- dispatch part_of video-games
+- hades part_of video-games
+- witcher-3 part_of video-games
+- elden-ring part_of video-games
+- baldurs-gate-3 part_of video-games
+- ffxiv part_of video-games
+
+- the-odyssey explores greek-mythology
+- the-iliad explores greek-mythology
+- song-of-achilles explores greek-mythology
+- hades explores greek-mythology
+
+# --- Links across areas (the interesting part) ---
+- mixed-model-arts explores dimensional-modeling | Joe Reis's book on data modeling
+- song-of-achilles related the-iliad | Retells the Iliad from Patroclus's point of view
+- tomorrow-x3 related video-games | A novel about two friends who make video games
+- piranesi related elden-ring | Huge, half-ruined worlds you come to understand by exploring them

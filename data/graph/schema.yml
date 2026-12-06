@@ -1,0 +1,40 @@
+# Knowledge graph schema.
+# scripts/build-graph.mjs checks nodes.yml, edges.yml and blog frontmatter against this file
+# and fails the build on errors (like dbt tests with severity: error).
+
+node_types:
+  org:
+    description: A company I've worked at
+    optional: [role, current, url]
+  tool:
+    description: A language, platform or piece of software
+    optional: [url]
+  concept:
+    description: An idea or practice in data engineering
+  project:
+    description: Something I built
+    optional: [url, repo]
+  post:
+    description: A blog post (created from data/blog frontmatter, not written by hand)
+  book:
+    required: [author]
+    optional: [status, year]
+    status: [reading, read, to-read]
+  game:
+    optional: [status]
+    status: [playing, played, favorite]
+  interest:
+    description: A hobby or area of interest outside work
+  theme:
+    description: A thread that connects books, games and other interests
+
+# Each relationship lists which node types it may go from and to.
+edge_types:
+  uses: { from: [org, project], to: [tool] }
+  applies: { from: [org, project], to: [concept] }
+  enables: { from: [tool], to: [concept] }
+  covers: { from: [post], to: [tool, concept, project] }
+  explores: { from: [book, game], to: [theme, concept] }
+  part_of: { from: [book, game, theme], to: [interest] }
+  # Anything to anything. Write a note saying why the two are connected.
+  related: { from: '*', to: '*', note: required }

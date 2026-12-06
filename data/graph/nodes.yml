@@ -1,0 +1,84 @@
+# Knowledge graph nodes, grouped by type (see schema.yml).
+# id: lowercase-kebab-case, unique across every type. Blog posts are added from
+# data/blog frontmatter, so don't list them here.
+
+org:
+  - id: churchill-downs
+    label: Churchill Downs Incorporated
+    role: BI Engineer
+    current: true
+  - id: yum-brands
+    label: Yum! Brands
+    # TODO: role, and edges to the tools you used there
+  - id: kfc
+    label: KFC
+    # TODO: role, and edges to the tools you used there
+
+tool:
+  - { id: dbt, label: dbt, url: https://www.getdbt.com }
+  - { id: snowflake, label: Snowflake }
+  - { id: microstrategy, label: MicroStrategy }
+  - { id: python, label: Python }
+  - { id: bigquery, label: BigQuery }
+  - { id: gcp, label: Google Cloud Platform }
+  - { id: aws, label: 'AWS (S3, EMR)' }
+  - { id: terraform, label: Terraform }
+  - { id: docker, label: Docker }
+  - { id: postgresql, label: PostgreSQL }
+  - { id: mage, label: Mage }
+  - { id: dagster, label: Dagster }
+  - { id: apache-spark, label: Apache Spark }
+  - { id: duckdb, label: DuckDB }
+  - { id: motherduck, label: MotherDuck }
+  - { id: looker-studio, label: Looker Studio }
+  - { id: streamlit, label: Streamlit }
+
+concept:
+  - { id: data-quality, label: Data Quality }
+  - { id: dimensional-modeling, label: Dimensional Modeling }
+  - { id: data-warehousing, label: Data Warehousing }
+  - { id: analytics-engineering, label: Analytics Engineering }
+  - { id: ci-cd, label: CI/CD }
+  - { id: orchestration, label: Workflow Orchestration }
+  - { id: batch-processing, label: Batch Processing }
+  - { id: distributed-computing, label: Distributed Computing }
+  - { id: infrastructure-as-code, label: Infrastructure as Code }
+  - { id: data-visualization, label: Data Visualization }
+  - { id: machine-learning, label: Machine Learning }
+
+project:
+  - id: nyc-taxi-analytics
+    label: NYC Taxi Analytics with dbt and Looker Studio
+    url: /blog/de-zc-w4
+  - id: yelp-pipeline
+    label: Yelp Batch Pipeline
+    repo: https://github.com/jboliv01/yelp_end_to_end_batch_pipeline
+
+book:
+  - { id: piranesi, label: Piranesi, author: Susanna Clarke, status: reading }
+  - { id: count-of-monte-cristo, label: The Count of Monte Cristo, author: Alexandre Dumas, status: reading }
+  - { id: mixed-model-arts, label: Mixed Model Arts, author: Joe Reis, status: reading }
+  - { id: the-odyssey, label: The Odyssey, author: Homer (Fagles translation), status: read, year: 2026 }
+  - { id: the-iliad, label: The Iliad, author: Homer (Fagles translation), status: read, year: 2026 }
+  - { id: tomorrow-x3, label: 'Tomorrow, and Tomorrow, and Tomorrow', author: Gabrielle Zevin, status: read, year: 2026 }
+  - { id: song-of-achilles, label: The Song of Achilles, author: Madeline Miller, status: read, year: 2026 }
+
+game:
+  - { id: resident-evil, label: Resident Evil, status: favorite }
+  - { id: dispatch, label: Dispatch, status: favorite }
+  - { id: hades, label: Hades, status: favorite }
+  - { id: witcher-3, label: The Witcher 3, status: favorite }
+  - { id: elden-ring, label: Elden Ring, status: favorite }
+  - { id: baldurs-gate-3, label: "Baldur's Gate 3", status: favorite }
+  - { id: ffxiv, label: Final Fantasy XIV, status: favorite }
+
+interest:
+  - { id: reading, label: Reading }
+  - { id: video-games, label: Video Games }
+  - { id: cooking, label: Cooking }
+  - { id: weightlifting, label: Weightlifting }
+  - { id: vinyl, label: Vinyl Collecting }
+  - { id: uk-sports, label: University of Kentucky Sports }
+
+theme:
+  - { id: greek-mythology, label: Greek Mythology }
