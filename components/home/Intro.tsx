@@ -15,7 +15,7 @@ export default function Intro({ author }: { author: Authors }) {
           width={144}
           height={144}
           priority
-          className="h-16 w-16 rounded-full object-cover min-[370px]:h-20 min-[370px]:w-20 sm:row-span-3 sm:h-28 sm:w-28 sm:self-start"
+          className="h-20 w-20 rounded-full object-cover min-[370px]:h-24 min-[370px]:w-24 sm:row-span-3 sm:h-36 sm:w-36 sm:self-start"
         />
       )}
       <div>
