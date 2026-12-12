@@ -30,9 +30,9 @@ export default function Intro({ author }: { author: Authors }) {
         </p>
       </div>
       <p className="col-span-full max-w-xl leading-relaxed text-gray-700 dark:text-gray-300 sm:col-start-2">
-        I manage releases for 3,800+ dbt models at Churchill Downs. When the numbers don’t add up, I
-        trace them through the warehouse and pipelines to explain what changed and what it means for
-        the business.
+        I manage releases for 3,800+ dbt models at Churchill Downs, and I’m the first stop when the
+        business has questions about the numbers. When something doesn’t add up, I trace it through
+        our warehouse and pipelines to explain what changed and why it matters.
       </p>
       <div className="col-span-full flex items-center gap-5 sm:col-start-2">
         <Link
