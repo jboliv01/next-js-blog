@@ -1229,7 +1229,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                       strokeDasharray={1}
                       strokeDashoffset={routeDrawn ? 0 : 1}
                       strokeWidth={3}
-                      className="pointer-events-none stroke-[#ae4828] motion-reduce:!transition-none dark:stroke-[#ffa477]"
+                      className="pointer-events-none stroke-gray-900 motion-reduce:!transition-none dark:stroke-gray-100"
                       style={{
                         transition: `stroke-dashoffset ${drawStep}ms linear ${i * drawStep}ms`,
                       }}
@@ -1262,7 +1262,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                         y2={b.y}
                         strokeWidth={strong ? 2.5 : 1.5}
                         opacity={o}
-                        className="pointer-events-none stroke-[#ae4828] transition-opacity duration-500 motion-reduce:transition-none dark:stroke-[#ffa477]"
+                        className="pointer-events-none stroke-gray-900 transition-opacity duration-500 motion-reduce:transition-none dark:stroke-gray-100"
                       />
                     )
                   })
@@ -1301,7 +1301,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                         r={r}
                         fill={DOMAIN_COLOR[d]}
                         strokeWidth={ringed ? 3 : 2}
-                        className={ringed ? 'stroke-[#ae4828] dark:stroke-[#ffa477]' : undefined}
+                        className={ringed ? 'stroke-gray-900 dark:stroke-white' : undefined}
                         style={ringed ? undefined : { stroke: DOMAIN_STROKE[d] }}
                       />
                       {side && (
