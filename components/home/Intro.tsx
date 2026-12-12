@@ -30,8 +30,9 @@ export default function Intro({ author }: { author: Authors }) {
         </p>
       </div>
       <p className="col-span-full max-w-xl leading-relaxed text-gray-700 dark:text-gray-300 sm:col-start-2">
-        I manage releases for 3,800+ dbt models at Churchill Downs. When a number looks wrong, I
-        follow it through Snowflake to figure out what happened.
+        I manage releases for 3,800+ dbt models at Churchill Downs. When the numbers don’t add up, I
+        use SQL to trace them through our warehouse and data pipelines, then explain what changed
+        and what it means for the business.
       </p>
       <div className="col-span-full flex items-center gap-5 sm:col-start-2">
         <Link
