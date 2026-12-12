@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <rect width="640" height="360" fill="#02343f"/>
+  <g stroke="#f0edcc" stroke-width="2" opacity=".32">
+    <path d="M10 70 108 96 186 12 228 152 280 64 370 105 454 32 490 192 616 106 547 276 636 319M108 96 40 213 111 300 228 152 254 304 367 224 434 351M108 96 280 64M40 213 228 152 370 105 367 224 547 276 454 32M254 304 490 192 370 105M111 300 254 304"/>
+    <g fill="#f0edcc">
+      <circle cx="10" cy="70" r="6"/><circle cx="186" cy="12" r="9"/>
+      <circle cx="280" cy="64" r="12"/><circle cx="454" cy="32" r="7"/>
+      <circle cx="490" cy="192" r="14"/><circle cx="616" cy="106" r="9"/>
+      <circle cx="40" cy="213" r="12"/><circle cx="111" cy="300" r="6"/>
+      <circle cx="254" cy="304" r="8"/><circle cx="434" cy="351" r="10"/>
+    </g>
+  </g>
+  <path d="M108 96 228 152 367 224 370 105 547 276" stroke="#ffa477" stroke-width="5"/>
+  <g stroke="#f0edcc" stroke-width="4" fill="#02343f">
+    <circle cx="108" cy="96" r="15" fill="#f0edcc"/><circle cx="228" cy="152" r="11" fill="#7d9485"/>
+    <circle cx="367" cy="224" r="15"/><circle cx="370" cy="105" r="11"/><circle cx="547" cy="276" r="18"/>
+  </g>
+  <g font-family="system-ui, sans-serif" font-size="22" font-weight="600" fill="#f0edcc" text-anchor="middle" stroke="#02343f" stroke-width="6" paint-order="stroke">
+    <text x="108" y="63">Churchill Downs</text><text x="220" y="199">Modeling</text>
+    <text x="367" y="273">Reading</text><text x="370" y="75">The Odyssey</text><text x="547" y="326">Hades</text>
+  </g>
+</svg>

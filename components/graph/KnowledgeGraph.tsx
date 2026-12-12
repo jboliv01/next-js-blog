@@ -16,8 +16,9 @@ import {
 import { select } from 'd3-selection'
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom'
 import 'd3-transition'
-import { Maximize2, Minus, Plus, Search, X } from 'lucide-react'
+import { ChevronDown, RotateCcw, Maximize2, Minus, Plus, Search, X } from 'lucide-react'
 import Link from '@/components/Link'
+import { DEFAULT_ROUTE, ROUTES, type Route } from './tours'
 import projectsData from '@/data/projectsData'
 import { PROOF, showInExperience } from './experienceProof'
 import {
@@ -56,130 +57,14 @@ const GLASS =
 // Legend labels on phones, short enough to keep the legend to one row.
 const LEGEND_SHORT: Record<Domain, string> = { work: 'Work', craft: 'Tech', life: 'Off the clock' }
 
+const MAP_LABELS: Record<string, string> = {
+  'churchill-downs': 'Churchill Downs',
+  'nyc-taxi-analytics': 'NYC taxis',
+  'knowledge-graph': 'Knowledge graph',
+  'yelp-pipeline': 'Yelp reviews',
+}
+
 const radiusFor = (n: { weight: number }) => 5 + Math.min(11, Math.sqrt(n.weight) * 2.2)
-
-// Curated routes, called "tours" in the interface ("Take a tour"), shown as buttons with
-// the graph (kept to a handful, so the row stays scannable). Each runs through its stops in
-// order, taking the shortest path between consecutive stops; consecutive stops here are all
-// directly connected, so routes follow the data. Labels are a word or two of plain language.
-// Per stop, a tour can override the panel's wording: `notes` replace the edge note (keep
-// them to a few words; the detail lives further down the page) and `rels` replace the
-// relationship ("loads into" rather than "related to"), so a tour can read like a story.
-// `detail` links down to the section that tells it in full. Clicking the active tour returns
-// to the whole map.
-//
-// A `spotlight` tour is not a line: its stops are hubs, and it lights up each hub with its
-// satellites (what a project uses or applies; the books, games or records that are part of
-// an interest), so a visitor sees each one whole. Its `notes` are a one-line summary per hub.
-type Route = {
-  id: string
-  label: string
-  stops: string[]
-  blurb: string
-  notes?: Record<string, string>
-  rels?: Record<string, string>
-  detail?: { label: string; section: string }
-  spotlight?: boolean
-  // Hide the label as a heading in the panel (the opening view shows only its blurb).
-  // The label is still used for the "Back to" link.
-  untitled?: boolean
-}
-const EXPERIENCE_DETAIL = { label: 'The full story is in Experience', section: 'experience' }
-const ROUTES: Route[] = [
-  {
-    id: 'career',
-    label: 'Career',
-    stops: ['kfc', 'power-bi', 'yum-brands', 'ci-cd', 'dbt', 'churchill-downs'],
-    blurb: 'From restaurant dashboards to owning releases for a 3,800+ model warehouse.',
-    detail: EXPERIENCE_DETAIL,
-    notes: {
-      kfc: 'Site reliability engineer: a NOC scorecard and an upgrade tracker for 3,800+ restaurants.',
-      'power-bi': 'Carried from KFC to Yum!.',
-      'yum-brands': 'Built cloud cost reporting for $1M+ in annual spend.',
-      'ci-cd': 'Brought Git and CI/CD to BI work.',
-      dbt: 'Releases for 3,800+ models, through dbt Cloud jobs.',
-      'churchill-downs': 'Where I own them now: 95 production deployments in 2026.',
-    },
-    rels: {
-      dbt: 'shipped with',
-      'churchill-downs': 'used at',
-    },
-  },
-  {
-    id: 'projects',
-    label: 'Projects',
-    stops: ['yelp-pipeline', 'nyc-taxi-analytics'],
-    spotlight: true,
-    blurb: 'End-to-end pipelines and warehouses built outside the day job.',
-    detail: { label: 'See the write-ups in Projects', section: 'projects' },
-    notes: {
-      'yelp-pipeline': 'A batch pipeline over the ~8GB Yelp academic dataset.',
-      'nyc-taxi-analytics': 'Analytics engineering on NYC taxi trip data, 2019–2020.',
-    },
-  },
-  {
-    id: 'trust',
-    label: 'Data engineering',
-    stops: ['aws', 'snowflake', 'dbt', 'datadog', 'data-quality', 'microstrategy'],
-    blurb: 'From a raw feed to a report auditors rely on.',
-    detail: EXPERIENCE_DETAIL,
-    rels: {
-      snowflake: 'loads into',
-      dbt: 'transformed by',
-      datadog: 'monitored by',
-      'data-quality': 'validated for',
-      microstrategy: 'served in',
-    },
-    notes: {
-      aws: 'Raw feeds land here, including the daily slot machine feed.',
-      snowflake: 'The enterprise data warehouse.',
-      dbt: '3,800+ models, deployed with CI.',
-      datadog: 'Freshness and completeness alerts, moved off Metaplane.',
-      'data-quality': 'Parallel runs matched within 1% before cutover.',
-      microstrategy: 'Executive and revenue-audit reporting.',
-    },
-  },
-  {
-    id: 'interests',
-    label: 'Interests',
-    stops: ['reading', 'video-games', 'music'],
-    spotlight: true,
-    blurb: 'What I read, play and listen to.',
-    detail: { label: 'More in Off the clock', section: 'off-the-clock' },
-    notes: {
-      reading: 'Three on the go, four finished this year.',
-      'video-games': 'Seven favorites, from Resident Evil to Final Fantasy XIV.',
-      music: 'Seven favorite artists, from alt-country to post-punk.',
-    },
-  },
-]
-
-// What a first-time visitor sees, and not one of the tour buttons: the route from the day
-// job to a favorite game. It runs through data modeling, a book about it, and Greek myth,
-// so one view shows both what I do and who I am. Every stop is listed, so the route is
-// fixed rather than whatever the shortest path happens to be.
-const DEFAULT_ROUTE: Route = {
-  id: 'opening',
-  label: 'the start',
-  untitled: true,
-  stops: [
-    'churchill-downs',
-    'data-warehousing',
-    'dimensional-modeling',
-    'mixed-model-arts',
-    'reading',
-    'the-odyssey',
-    'greek-mythology',
-    'hades',
-  ],
-  blurb:
-    'How my work connects to the rest of my life, by way of data modeling and Greek mythology.',
-  notes: {
-    'the-odyssey': 'Read this year, in the Fagles translation.',
-    'greek-mythology': 'Also behind The Iliad and The Song of Achilles.',
-    hades: 'A favorite game, set in the Greek underworld.',
-  },
-}
 
 // The curated route (tour or opening view) these stops name, if any.
 const findRoute = (via: string[] | null) =>
@@ -314,7 +199,13 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     const ids = new Set(graph.nodes.map((n) => n.id))
     const node = searchParams.get('node')
     const stops = (searchParams.get('path') ?? '').split(',').filter(Boolean)
-    const path = stops.length >= 2 && stops.every((id) => ids.has(id)) ? stops : null
+    // Keep the original two-project tour link working as the portfolio grows.
+    const path =
+      stops.join(',') === 'yelp-pipeline,nyc-taxi-analytics'
+        ? ROUTES.find((r) => r.id === 'projects')!.stops
+        : stops.length >= 2 && stops.every((id) => ids.has(id))
+          ? stops
+          : null
     return { node: node && ids.has(node) ? node : null, path }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -328,10 +219,10 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null)
   const dragRef = useRef<{ node: SimNode; moved: boolean } | null>(null)
 
-  const [size, setSize] = useState({ w: 800, h: 560 })
+  const [size, setSize] = useState({ w: 0, h: 0 })
   const [tick, setTick] = useState(0)
-  const [settled, setSettled] = useState(false)
-  const userZoomed = useRef(false)
+  const [expanded, setExpanded] = useState(!!initial.path)
+  const panelBody = useRef<HTMLDivElement>(null)
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity)
   // Start in a path view (deep-linked or default) unless ?node= asked for a single node.
   // Computed up front so the panel shows the route from the first paint.
@@ -346,8 +237,6 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   // The stops the current path was asked for (it names a curated route when they match).
   const [stops, setStops] = useState<string[] | null>(startStops)
   const pathTarget = stops ? stops[stops.length - 1] : ''
-  // The opening path is laid out along the canvas (see the force layout).
-  const initialPath = useRef(path)
   const stopsRef = useRef(stops)
   stopsRef.current = stops
   // The route a visitor left by clicking one of its stops, for the "Back to" link.
@@ -424,6 +313,10 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     return { nodes, links, byId, adjacency }
   }, [graph])
 
+  const spot = useMemo(
+    () => (stops && isSpotlight(stops) ? spotlightOf(adjacency, stops) : null),
+    [stops, adjacency]
+  )
   const visibleIds = useMemo(
     () => new Set(nodes.filter((n) => activeTypes.has(n.type)).map((n) => n.id)),
     [nodes, activeTypes]
@@ -488,9 +381,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   }, [size])
 
   // ---- fit the whole graph into view -----------------------------------------
-  // `bleed` ignores the overlays and uses the whole canvas (while the layout is settling).
   const fit = useCallback(
-    (animate: boolean, onlyIds?: Iterable<string>, bleed = false) => {
+    (animate: boolean, onlyIds?: Iterable<string>) => {
       const svg = svgRef.current
       const z = zoomRef.current
       if (!svg || !z) return
@@ -500,49 +392,49 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       const xs = pts.map((n) => n.x)
       const ys = pts.map((n) => n.y)
       // Extra room at the sides when framing a few nodes, so their names are not clipped.
-      const padX = subset ? 95 : 40
+      const padX = subset ? 110 : 40
       const minX = Math.min(...xs) - padX
       const maxX = Math.max(...xs) + padX
       const minY = Math.min(...ys) - 40
       const maxY = Math.max(...ys) + 40
-      const fr = bleed ? { x: 0, y: 0, w: size.w, h: size.h } : freeRect()
+      const fr = freeRect()
       // Cap below 1.6, where every label appears, so a tight route stays readable.
       const k = Math.min(1.5, 0.95 / Math.max((maxX - minX) / fr.w, (maxY - minY) / fr.h))
       const t = zoomIdentity
         .translate(fr.x + fr.w / 2, fr.y + fr.h / 2)
         .scale(k)
         .translate(-(minX + maxX) / 2, -(minY + maxY) / 2)
-      const sel = select(svg)
+      const sel = select(svg).interrupt()
       if (animate) sel.transition().duration(500).call(z.transform, t)
       else sel.call(z.transform, t)
     },
-    [nodes, visibleIds, size, freeRect]
+    [nodes, visibleIds, freeRect]
   )
 
   // ---- force layout -----------------------------------------------------------
+  const portrait = size.w < 640
+  const measured = size.w > 0
   useEffect(() => {
-    // Measure directly: the ResizeObserver has not reported yet on the first run.
-    const rect = containerRef.current?.getBoundingClientRect()
-    const w = rect?.width || size.w
-    const h = rect?.height || size.h
+    // Retain the visitor’s bearings when drilling into a node from a tour.
+    if (!measured || (simRef.current && !path && !spot)) return
+    simRef.current?.stop()
+    const { w, h } = size
     // Seed positions by domain so the three areas settle into three regions.
     const seed: Record<Domain, [number, number]> = {
       work: [w * 0.3, h * 0.4],
       craft: [w * 0.7, h * 0.4],
       life: [w * 0.5, h * 0.75],
     }
-    // Lay the opening path out as a gentle diagonal along the canvas's longer side, so it
-    // fills a wide (or, on phones, tall) frame with the rest of the map around it.
+    // Anchor tour stops in reading order. A shallow wave keeps the labels
+    // away from the connecting lines. The surrounding nodes remain force-directed.
     const spine = new Map<string, [number, number]>()
-    const opening = initialPath.current
-    if (opening && opening.length > 1) {
-      const free = freeRect()
-      const wide = free.w >= free.h
-      opening.forEach((id, i) => {
-        const t = i / (opening.length - 1) - 0.5
-        const along = (wide ? w : h) * 0.78 * t
-        const across = (wide ? h : w) * 0.22 * t
-        spine.set(id, wide ? [w / 2 + along, h / 2 + across] : [w / 2 + across, h / 2 + along])
+    const anchors = path ?? spot?.hubs ?? []
+    if (anchors.length > 1) {
+      anchors.forEach((id, i) => {
+        const t = i / (anchors.length - 1)
+        const along = (portrait ? 420 : 820) * (t - 0.5)
+        const across = (portrait ? 82 : 103) * Math.sin(2 * Math.PI * (t - 0.16))
+        spine.set(id, portrait ? [w / 2 + across, h / 2 + along] : [w / 2 + along, h / 2 + across])
       })
     }
     const target = (d: SimNode) => spine.get(d.id) ?? seed[DOMAIN_OF[d.type] ?? 'craft']
@@ -577,11 +469,15 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     }
     const pull = (d: SimNode) =>
       spine.has(d.id) ? 0.3 : d.degree === 0 ? 0.35 : island.has(d.id) ? 0.15 : 0.04
-    for (const n of nodes) {
+    // Give repeat visits the same starting positions.
+    nodes.forEach((n, i) => {
       const [sx, sy] = target(n)
-      n.x = sx + (Math.random() - 0.5) * 80
-      n.y = sy + (Math.random() - 0.5) * 80
-    }
+      n.x = sx + Math.cos(i * 2.4) * 40
+      n.y = sy + Math.sin(i * 2.4) * 40
+      n.vx = n.vy = 0
+      n.fx = spine.has(n.id) ? sx : null
+      n.fy = spine.has(n.id) ? sy : null
+    })
     const sim = forceSimulation<SimNode>(nodes)
       .force(
         'link',
@@ -604,14 +500,23 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       .force('y', forceY<SimNode>((d) => target(d)[1]).strength(pull))
       .alphaDecay(0.03)
       .on('tick', () => setTick((t) => t + 1))
-      .on('end', () => setSettled(true))
+    // Settle this small graph before drawing. Waiting for a frame per tick
+    // delayed every tour by several seconds. Keep the simulation for dragging.
+    sim.stop().tick(120)
+    setTick((t) => t + 1)
     simRef.current = sim
-    return () => {
-      sim.stop()
-    }
-    // Lay out once; later resizes only re-fit the view.
+    if (!path && !spot && selectedId) centerOn(selectedId, false)
+    else fit(false, path ?? spot?.lit)
+    // Recompute for new tours and orientation changes. Other resizes just re-fit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, links])
+  }, [nodes, links, path, spot, portrait, measured])
+
+  useEffect(
+    () => () => {
+      simRef.current?.stop()
+    },
+    []
+  )
 
   // ---- zoom / pan -------------------------------------------------------------
   useEffect(() => {
@@ -629,7 +534,6 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
         return !event.button
       })
       .on('zoom', (event) => {
-        if (event.sourceEvent) userZoomed.current = true
         setTransform(event.transform)
       })
     zoomRef.current = z
@@ -639,44 +543,16 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     }
   }, [])
 
-  // While the layout is still moving, keep framing what will be shown on every tick (until
-  // the visitor zooms themselves). Once it settles, frame it for good: the deep-linked path
-  // or node, or the opening route.
-  const fittedRef = useRef(false)
+  const laidOut = tick > 0
   useEffect(() => {
-    if (tick > 2 && !settled && !userZoomed.current) {
-      fittedRef.current = true
-      // Frame what will be shown (the opening route, or a deep-linked tour) in the area the
-      // intro and panel leave free from the first frames, so the moving layout never sits
-      // behind the text and the view doesn't jump when it settles.
-      fit(false, path ?? (spot ? [...spot.lit] : undefined))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick])
-  useEffect(() => {
-    if (!settled) return
-    fittedRef.current = true
-    if (initial.node) {
-      selectNode(initial.node, true)
-    } else if (path && (initial.path || !userZoomed.current)) {
-      // Frame the route (default or deep-linked) once positions are final.
-      fit(true, path)
-    } else if (startSpot && initial.path) {
-      fit(true, [...spotlightOf(adjacency, initial.path).lit])
-    } else if (!userZoomed.current) {
-      fit(true)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settled])
-  useEffect(() => {
-    if (fittedRef.current) fit(true)
+    if (laidOut) reframeRef.current()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visibleIds])
   // When the window resizes (or the layout switches between stacked and wide), frame again
   // whatever is showing: the tour, the spotlight, the selection, or the whole map.
   const reframeRef = useRef<() => void>(() => {})
   useEffect(() => {
-    if (!settled || !fittedRef.current) return
+    if (!laidOut) return
     const t = setTimeout(() => reframeRef.current(), 150)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -686,7 +562,6 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     const svg = svgRef.current
     const z = zoomRef.current
     if (!svg || !z) return
-    userZoomed.current = true
     select(svg).transition().duration(250).call(z.scaleBy, k)
   }
 
@@ -700,7 +575,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   useEffect(() => () => clearTimeout(wheelHintTimer.current), [])
 
   const centerOn = useCallback(
-    (id: string) => {
+    (id: string, animate = true) => {
       const svg = svgRef.current
       const z = zoomRef.current
       const n = byId.get(id)
@@ -711,7 +586,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
         .translate(fr.x + fr.w / 2, fr.y + fr.h / 2)
         .scale(k)
         .translate(-n.x, -n.y)
-      select(svg).transition().duration(450).call(z.transform, t)
+      if (animate) select(svg).transition().duration(450).call(z.transform, t)
+      else select(svg).call(z.transform, t)
     },
     [byId, freeRect, transform.k]
   )
@@ -719,11 +595,14 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   // ---- selection, hover, paths -------------------------------------------------
   const selectNode = useCallback(
     (id: string | null, pan = false) => {
+      panelBody.current?.scrollTo(0, 0)
       setSelectedId(id)
       setPath(null)
       // Read the route now: by the time the updater runs, stops has been cleared below.
       const leaving = stopsRef.current
-      setReturnTo((prev) => (id ? leaving ?? prev : null))
+      setReturnTo((prev) =>
+        id && findRoute(leaving)?.id !== DEFAULT_ROUTE.id ? leaving ?? prev : null
+      )
       setStops(null)
       setSpotFocus(null)
       setSpotPinned(null)
@@ -744,6 +623,12 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       const spot = isSpotlight(via) ? spotlightOf(adjacency, via) : null
       const p = spot ? null : routeThrough(adjacency, via)
       const shown = spot ? [...spot.lit] : p
+      panelBody.current?.scrollTo(0, 0)
+      setExpanded(true)
+      // On a phone, bring the map and the beginning of the story into view together.
+      if (window.innerWidth < 1280) {
+        panelRef.current?.querySelector('[data-tours]')?.scrollIntoView({ block: 'start' })
+      }
       setSelectedId(spot ? null : via[0])
       setPath(p)
       setSpotFocus(null)
@@ -757,28 +642,17 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       setPickingFrom(null)
       syncUrl({ path: via.join(',') })
       if (shown) {
-        // Turn on any filtered-out type the route needs. Keep the same Set when nothing
-        // changes: a new one re-runs the visibleIds effect, which re-fits the whole graph
-        // over the route framing below.
+        // Turn on any filtered-out type the route needs.
         setActiveTypes((prev) => {
           const missing = shown.map((id) => byId.get(id)!.type).filter((t) => !prev.has(t))
           return missing.length ? new Set([...prev, ...missing]) : prev
         })
-        // Frame the whole route (or everything the spotlight lights) rather than the graph.
-        fit(true, shown)
       }
     },
-    [adjacency, byId, fit]
+    [adjacency, byId]
   )
   const showPath = useCallback((from: string, to: string) => showRoute([from, to]), [showRoute])
 
-  // Draw the route once the layout has settled (so the opening route traces itself after
-  // the map comes to rest), and again whenever a new route is shown. A timer rather than
-  // an animation frame, so it still fires in a background tab.
-  const spot = useMemo(
-    () => (isSpotlight(stops) ? spotlightOf(adjacency, stops!) : null),
-    [stops, adjacency]
-  )
   // Zoom into one hub of a spotlight (or back out to all of it).
   const pinSpot = (hub: string | null) => {
     if (!spot) return
@@ -793,10 +667,10 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     else fit(true)
   }
   useEffect(() => {
-    if ((!path && !spot) || routeDrawn || !settled) return
+    if ((!path && !spot) || routeDrawn || !laidOut) return
     const t = setTimeout(() => setRouteDrawn(true), 60)
     return () => clearTimeout(t)
-  }, [path, spot, routeDrawn, settled, drawId])
+  }, [path, spot, routeDrawn, laidOut, drawId])
 
   // "Show in graph" links (GraphLink) elsewhere on the page focus a node or path via a
   // window event. The ref keeps the listener stable while seeing the latest handlers.
@@ -829,8 +703,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     return s
   }, [focusId, adjacency])
   const pathSet = useMemo(() => (path ? new Set(path) : null), [path])
-  // Time per hop when a route draws itself: the whole route takes about 1.8s at most.
-  const drawStep = path && path.length > 1 ? Math.min(320, 1800 / (path.length - 1)) : 0
+  // Time per hop when a route draws itself: the whole route takes about one second at most.
+  const drawStep = path && path.length > 1 ? Math.min(180, 1000 / (path.length - 1)) : 0
 
   // Spotlight weights: hubs and shared satellites are primary (full ink); other satellites are
   // secondary (lighter) unless their hub is hovered in the panel, which also dims the other
@@ -847,9 +721,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       if (!spot.lit.has(id)) return 0.15
       return spotStrong(id) ? 1 : spotDimmed(id) ? 0.3 : 0.65
     }
-    // The whole map shows at full strength until the layout settles; then the route takes over.
     // Off-route nodes stay faintly visible, so the rest of the map reads as context.
-    if (pathSet) return pathSet.has(id) ? 1 : 0.25
+    if (pathSet) return pathSet.has(id) || hoverId === id ? 1 : 0.18
     if (neighborIds) return neighborIds.has(id) ? 1 : 0.18
     return 1
   }
@@ -885,14 +758,16 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     const d = dragRef.current
     dragRef.current = null
     simRef.current?.alphaTarget(0)
-    n.fx = null
-    n.fy = null
+    if (!path?.includes(n.id) && !spot?.hubs.includes(n.id)) {
+      n.fx = null
+      n.fy = null
+    }
     if (!d || d.moved) return
     if (pickingFrom) {
       if (n.id === pickingFrom) setPickingFrom(null)
       else showPath(pickingFrom, n.id)
     } else {
-      selectNode(selectedId === n.id ? null : n.id)
+      selectNode(!path && selectedId === n.id ? null : n.id)
     }
   }
 
@@ -940,10 +815,9 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     [selected, nodes, adjacency]
   )
 
-  const routeFor = findRoute
-  const activeRoute = path || spot ? routeFor(stops) : undefined
+  const activeRoute = path || spot ? findRoute(stops) : undefined
   const routeName = (via: string[]) =>
-    routeFor(via)?.label ?? `${byId.get(via[0])?.label} → ${byId.get(via[via.length - 1])?.label}`
+    findRoute(via)?.label ?? `${byId.get(via[0])?.label} → ${byId.get(via[via.length - 1])?.label}`
 
   // The whole map again: no route, no selection, every type shown.
   const showOverview = () => {
@@ -966,8 +840,6 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       }
       return next
     })
-
-  const laidOut = tick > 0
 
   // The legend doubles as a filter by color family. It sits inside the canvas (as chips) in
   // the stacked layout and in the panel's footer (as plain text) on wide screens.
@@ -1118,18 +990,19 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   const isSecondary = (id: string) => !!spot && spot.lit.has(id) && !spotStrong(id)
   // Full names for whatever is in focus; long names elsewhere are shortened.
   const labelText = (n: GraphNode) =>
-    isEmphasised(n.id) || neighborIds?.has(n.id) || spot?.lit.has(n.id) || n.label.length <= 26
+    MAP_LABELS[n.id] ??
+    (isEmphasised(n.id) || neighborIds?.has(n.id) || spot?.lit.has(n.id) || n.label.length <= 26
       ? n.label
-      : `${n.label.slice(0, 24)}…`
+      : `${n.label.slice(0, 24)}…`)
   // Label size in graph units. Labels scale with the zoom, so when a tour or spotlight is
   // framed far out they would shrink to a few pixels; lit and on-route labels keep a minimum
   // size on screen instead (hubs larger).
   const labelSize = (n: GraphNode) => {
     const base = isSecondary(n.id) ? 10 : 11
     const k = transform.k || 1
-    if (spot?.hubs.includes(n.id)) return Math.max(base, 13.5 / k)
+    if (spot?.hubs.includes(n.id)) return Math.max(base, 14 / k)
     if (spot?.lit.has(n.id)) return Math.max(base, (isSecondary(n.id) ? 10.5 : 11.5) / k)
-    if (pathSet?.has(n.id)) return Math.max(base, 11.5 / k)
+    if (isEmphasised(n.id)) return Math.max(base, 13.5 / k)
     return base
   }
   type Side = 'below' | 'above' | 'right' | 'left'
@@ -1142,7 +1015,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
           ? 0
           : isEmphasised(n.id)
             ? 3
-            : spot?.lit.has(n.id) || neighborIds?.has(n.id)
+            : spot?.lit.has(n.id) || (!pathSet && neighborIds?.has(n.id))
               ? 2
               : // Faded background nodes get no label while a tour or spotlight is showing,
                 // so stray names don't drift under the intro and the panel.
@@ -1154,7 +1027,13 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       .filter((c) => c.prio > 0)
       .sort((a, b) => b.prio - a.prio || b.n.weight - a.n.weight)
     // Boxes in graph units (labels scale with the zoom, so overlap does not depend on it).
-    const placed: [number, number, number, number][] = []
+    type Box = [number, number, number, number]
+    const placed: Box[] = nodes
+      .filter((n) => visibleIds.has(n.id) && isEmphasised(n.id))
+      .map((n) => {
+        const r = radiusFor(n)
+        return [n.x - r, n.y - r, n.x + r, n.y + r]
+      })
     const hits = (b: [number, number, number, number]) =>
       placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1])
     for (const { n, prio } of candidates) {
@@ -1191,8 +1070,16 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
         ['right', right],
         ['left', left],
       ]
-      const free = options.find(([, box]) => !hits(box))
-      const [side, box] = free ?? (prio === 3 ? options[0] : [null, null])
+      // On narrow screens the route runs vertically, so prefer labels beside it.
+      if (portrait && pathSet?.has(n.id)) {
+        const sides = options.splice(2)
+        if (transform.applyX(n.x) < size.w / 2) sides.reverse()
+        options.unshift(...sides)
+      }
+      const inFrame = ([, box]: [Side, Box]) =>
+        transform.applyX(box[0]) >= 4 && transform.applyX(box[2]) <= size.w - 4
+      const free = options.find((option) => inFrame(option) && !hits(option[1]))
+      const [side, box] = free ?? (prio === 3 ? options.find(inFrame) ?? options[0] : [null, null])
       if (!side || !box) continue
       placed.push(box)
       labelSide.set(n.id, side)
@@ -1278,7 +1165,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                       strokeDasharray={1}
                       strokeDashoffset={routeDrawn ? 0 : 1}
                       strokeWidth={3}
-                      className="pointer-events-none stroke-gray-900 motion-reduce:!transition-none dark:stroke-gray-100"
+                      className="pointer-events-none stroke-[#ae4828] motion-reduce:!transition-none dark:stroke-[#ffa477]"
                       style={{
                         transition: `stroke-dashoffset ${drawStep}ms linear ${i * drawStep}ms`,
                       }}
@@ -1311,7 +1198,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                         y2={b.y}
                         strokeWidth={strong ? 2.5 : 1.5}
                         opacity={o}
-                        className="pointer-events-none stroke-gray-900 transition-opacity duration-500 motion-reduce:transition-none dark:stroke-gray-100"
+                        className="pointer-events-none stroke-[#ae4828] transition-opacity duration-500 motion-reduce:transition-none dark:stroke-[#ffa477]"
                       />
                     )
                   })
@@ -1352,7 +1239,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                           r={r}
                           fill={DOMAIN_COLOR[d]}
                           strokeWidth={ringed ? 3 : 2}
-                          className={ringed ? 'stroke-gray-900 dark:stroke-white' : undefined}
+                          className={ringed ? 'stroke-[#ae4828] dark:stroke-[#ffa477]' : undefined}
                           style={ringed ? undefined : { stroke: DOMAIN_STROKE[d] }}
                         />
                         {side && (
@@ -1435,7 +1322,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
             color that keeps the text readable. */}
         <aside
           ref={panelRef}
-          className="pointer-events-auto relative z-10 order-4 mt-6 flex min-h-0 flex-col xl:order-none xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:max-h-full xl:self-start xl:border-l xl:border-gray-300 xl:pl-6 dark:xl:border-gray-700"
+          className="pointer-events-auto relative z-10 contents min-h-0 flex-col xl:order-none xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:flex xl:max-h-full xl:self-start xl:border-l xl:border-gray-300 xl:pl-6 dark:xl:border-gray-700"
         >
           <div
             aria-hidden
@@ -1443,8 +1330,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
           />
           {/* The tours, as tabs at the top of the panel they change. Clicking the active one
               returns to the whole map. */}
-          <div className="mb-5 shrink-0 xl:pt-1">
-            <div className="mb-2 flex items-baseline justify-between gap-3">
+          <div data-tours className="order-2 mb-4 shrink-0 scroll-mt-20 xl:order-none">
+            <div className="mb-1 flex h-8 items-center justify-between gap-3">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Take a tour
               </p>
@@ -1452,15 +1339,17 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
               {activeRoute?.id !== DEFAULT_ROUTE.id && (
                 <button
                   type="button"
+                  aria-label="Reset to opening tour"
+                  title="Reset to opening tour"
                   onClick={() => showRoute(DEFAULT_ROUTE.stops)}
-                  className="text-xs font-medium text-gray-500 underline-offset-2 hover:text-gray-900 hover:underline dark:text-gray-400 dark:hover:text-gray-100"
+                  className="rounded-full p-2 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
                 >
-                  ↺ Back to the start
+                  <RotateCcw size={16} aria-hidden />
                 </button>
               )}
             </div>
             {/* A selector: one row of pills sized to their labels, the active tour filled */}
-            <div className="flex flex-wrap gap-1">
+            <div className="grid grid-cols-2 gap-1 min-[370px]:flex min-[370px]:flex-wrap">
               {ROUTES.map((r) => {
                 const on = activeRoute?.id === r.id
                 return (
@@ -1470,7 +1359,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                     aria-pressed={on}
                     title={on ? 'Back to the whole map' : undefined}
                     onClick={() => (on ? showOverview() : showRoute(r.stops))}
-                    className={`rounded-full border px-2.5 py-1 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 ${
+                    className={`rounded-full border px-2.5 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 ${
                       on
                         ? 'border-primary-500 bg-primary-500 text-on-primary'
                         : 'border-gray-300 text-gray-800 hover:border-primary-500/40 hover:bg-primary-500/10 dark:border-gray-600 dark:text-gray-100'
@@ -1482,7 +1371,29 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
               })}
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto pb-2 text-sm xl:pb-5">
+          {activeRoute && (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-controls="tour-detail"
+              onClick={() => setExpanded(!expanded)}
+              className="order-4 flex items-center justify-between gap-3 py-4 text-left font-semibold xl:hidden"
+            >
+              {activeRoute.title}
+              <ChevronDown
+                aria-hidden
+                size={18}
+                className={`shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`}
+              />
+            </button>
+          )}
+          <div
+            id="tour-detail"
+            ref={panelBody}
+            className={`order-5 flex-1 text-sm xl:order-none xl:block xl:overflow-y-auto xl:pb-4 ${
+              activeRoute && !expanded ? 'hidden' : ''
+            } ${!activeRoute && selected ? 'pt-4 xl:pt-0' : ''}`}
+          >
             {spot && activeRoute ? (
               <SpotlightView
                 route={activeRoute}
@@ -1492,7 +1403,6 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                 pinned={spotPinned}
                 onFocus={setSpotFocus}
                 onPin={pinSpot}
-                onPick={(id) => selectNode(id, true)}
               />
             ) : path && selected ? (
               <PathView
@@ -1535,9 +1445,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                     : undefined
                 }
               />
-            ) : (
-              <Intro graph={graph} />
-            )}
+            ) : null}
           </div>
           {/* What the colors mean; each one also hides or shows its family (wide screens) */}
           <div className="hidden shrink-0 border-t border-gray-300 py-3 dark:border-gray-700 xl:block">
@@ -1550,26 +1458,6 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
 }
 
 // ---- panel pieces -------------------------------------------------------------
-
-function Intro({ graph }: { graph: Graph }) {
-  return (
-    <div className="space-y-5">
-      <p className="text-gray-700 dark:text-gray-300">
-        A map of what I work with and what I care about: {graph.stats.nodes} things,{' '}
-        {graph.stats.links} connections. Click any node to see how it ties into the rest, or take
-        one of the tours. Bigger circles have more connections (blog posts don't count toward size).
-      </p>
-      <p className="text-xs text-gray-500 dark:text-gray-400">
-        Built from YAML in the site repo and tested like a dbt project on every deploy. The raw data
-        is at{' '}
-        <Link href="/graph.json" className="text-primary-500 hover:underline">
-          /graph.json
-        </Link>
-        .
-      </p>
-    </div>
-  )
-}
 
 function NodeView({
   node,
@@ -1811,46 +1699,34 @@ function PathView({
   onPick: (id: string) => void
   onHover: (id: string | null) => void
 }) {
-  const hops = path.map((id, i) => {
-    if (i === 0) return { id, rel: null as string | null, note: undefined as string | undefined }
-    const prev = path[i - 1]
-    const l = (adjacency.get(prev) ?? []).find(
-      (e) => (e.source === prev && e.target === id) || (e.source === id && e.target === prev)
-    )
-    const [out, inc] = l ? REL_LABEL[l.rel] ?? [l.rel, l.rel] : ['', '']
-    return { id, rel: l ? (l.source === prev ? out : inc) : null, note: l?.note }
-  })
+  const hops = route
+    ? path.filter((id) => route.notes[id]).map((id) => ({ id, rel: null, note: route.notes[id] }))
+    : path.map((id, i) => {
+        if (i === 0)
+          return { id, rel: null as string | null, note: undefined as string | undefined }
+        const prev = path[i - 1]
+        const l = (adjacency.get(prev) ?? []).find(
+          (e) => (e.source === prev && e.target === id) || (e.source === id && e.target === prev)
+        )
+        const [out, inc] = l ? REL_LABEL[l.rel] ?? [l.rel, l.rel] : ['', '']
+        return { id, rel: l ? (l.source === prev ? out : inc) : null, note: l?.note }
+      })
   const first = byId.get(path[0])
   const last = byId.get(path[path.length - 1])
   return (
     <div>
-      {!route?.untitled && (
-        <h2 className="text-lg font-bold leading-snug text-gray-900 dark:text-gray-100">
-          {route ? (
-            route.label
-          ) : (
-            <>
-              {first?.label} → {last?.label}
-            </>
-          )}
-        </h2>
-      )}
-      {route && (
-        <p
-          className={`leading-relaxed ${
-            route.untitled
-              ? 'text-gray-700 dark:text-gray-200'
-              : 'mt-1.5 text-gray-600 dark:text-gray-300'
-          }`}
-        >
-          {route.blurb}
-        </p>
-      )}
+      <h2
+        className={`text-lg font-bold leading-snug text-gray-900 dark:text-gray-100 ${
+          route ? 'hidden xl:block' : ''
+        }`}
+      >
+        {route?.title ?? `${first?.label} → ${last?.label}`}
+      </h2>
       {/* The stops as a timeline: one rail running through the dots */}
       <ol className="mt-4">
         {hops.map((h, i) => {
           const n = byId.get(h.id)!
-          const note = route?.notes?.[h.id] ?? h.note
+          const note = h.note
           return (
             <li key={`${h.id}-${i}`} className="relative pb-4 pl-6 last:pb-0">
               {i < hops.length - 1 && (
@@ -1866,10 +1742,8 @@ function PathView({
                 }`}
               />
               <div className="leading-snug">
-                {(route?.rels?.[h.id] ?? h.rel) && (
-                  <span className="text-xs text-gray-500 dark:text-gray-400">
-                    {route?.rels?.[h.id] ?? h.rel}{' '}
-                  </span>
+                {h.rel && (
+                  <span className="text-xs text-gray-500 dark:text-gray-400">{h.rel} </span>
                 )}
                 <button
                   type="button"
@@ -1884,9 +1758,7 @@ function PathView({
                 </button>
               </div>
               {note && (
-                <p className="mt-0.5 text-[13px] leading-relaxed text-gray-600 dark:text-gray-400">
-                  {note}
-                </p>
+                <p className="mt-1 text-sm leading-snug text-gray-600 dark:text-gray-400">{note}</p>
               )}
             </li>
           )
@@ -1928,7 +1800,6 @@ function SpotlightView({
   pinned,
   onFocus,
   onPin,
-  onPick,
 }: {
   route: Route
   spot: ReturnType<typeof spotlightOf>
@@ -1937,9 +1808,7 @@ function SpotlightView({
   pinned: string | null
   onFocus: (hub: string | null) => void
   onPin: (hub: string | null) => void
-  onPick: (id: string) => void
 }) {
-  const shared = [...spot.shared].map((id) => byId.get(id)?.label).filter(Boolean)
   return (
     <div>
       {pinned && (
@@ -1951,20 +1820,13 @@ function SpotlightView({
           ← All {route.label.replace(/^My /, '').toLowerCase()}
         </button>
       )}
-      <h2 className="text-lg font-bold leading-snug text-gray-900 dark:text-gray-100">
-        {route.label}
+      <h2 className="hidden text-lg font-bold leading-snug text-gray-900 dark:text-gray-100 xl:block">
+        {route.title}
       </h2>
-      <p className="mt-1.5 leading-relaxed text-gray-600 dark:text-gray-300">{route.blurb}</p>
-      <ul className="mt-4 space-y-3">
+      <ul className="mt-3 space-y-1">
         {spot.hubs.map((hub) => {
           const node = byId.get(hub)
           if (!node) return null
-          const members = (spot.sats.get(hub) ?? [])
-            .map((id) => byId.get(id))
-            .filter(
-              (n): n is GraphNode =>
-                !!n && n.type !== 'concept' && n.type !== 'theme' && n.type !== 'interest'
-            )
           const links = projectsData.find((p) => p.graphId === hub)?.links ?? []
           const dimmed = !!focus && focus !== hub
           return (
@@ -1990,20 +1852,10 @@ function SpotlightView({
                 </span>
               </button>
               {route.notes?.[hub] && (
-                <p className="mt-0.5 text-[13px] leading-snug text-gray-600 dark:text-gray-400">
+                <p className="mt-1 text-sm leading-snug text-gray-600 dark:text-gray-400">
                   {route.notes[hub]}
                 </p>
               )}
-              <p className="mt-1.5 text-[13px] leading-relaxed text-gray-700 dark:text-gray-300">
-                {members.map((t, i) => (
-                  <span key={t.id}>
-                    {i > 0 && <span className="text-gray-400 dark:text-gray-500"> · </span>}
-                    <span className={spot.shared.has(t.id) ? 'font-semibold' : undefined}>
-                      {t.artist ?? t.label}
-                    </span>
-                  </span>
-                ))}
-              </p>
               {links.length > 0 && (
                 <p className="mt-1.5 flex flex-wrap gap-x-3 text-xs font-medium">
                   {links.map((l) => (
@@ -2021,11 +1873,6 @@ function SpotlightView({
           )
         })}
       </ul>
-      {shared.length > 0 && (
-        <p className="mt-3 text-[13px] text-gray-600 dark:text-gray-400">
-          Both are built on <span className="font-semibold">{shared.join(' and ')}</span>.
-        </p>
-      )}
       {route.detail && <DetailLink detail={route.detail} />}
     </div>
   )

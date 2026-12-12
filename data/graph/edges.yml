@@ -62,6 +62,13 @@
 - yelp-pipeline applies batch-processing
 - yelp-pipeline applies distributed-computing
 
+- knowledge-graph uses d3
+- knowledge-graph uses nextjs
+- knowledge-graph uses typescript
+- knowledge-graph applies data-quality
+- knowledge-graph applies data-visualization
+- d3 enables data-visualization
+
 # --- Tools and concepts ---
 - dbt enables analytics-engineering
 - dbt enables data-quality | dbt tests

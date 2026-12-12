@@ -40,6 +40,9 @@ tool:
   - { id: domo, label: Domo }
   - { id: power-automate, label: Power Automate }
   - { id: datadog, label: Datadog }
+  - { id: d3, label: D3.js }
+  - { id: nextjs, label: Next.js }
+  - { id: typescript, label: TypeScript }
 
 concept:
   - { id: data-quality, label: Data Quality }
@@ -66,6 +69,9 @@ project:
   - id: yelp-pipeline
     label: Yelp Review Trends Pipeline
     repo: https://github.com/jboliv01/yelp_end_to_end_batch_pipeline
+  - id: knowledge-graph
+    label: Personal Knowledge Graph
+    repo: https://github.com/jboliv01/next-js-blog
 
 book:
   - { id: piranesi, label: Piranesi, author: Susanna Clarke, status: reading }

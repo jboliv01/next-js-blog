@@ -4,14 +4,10 @@ import Link from '@/components/Link'
 import { INTRO_NAME_ID } from '@/components/HeaderWordmark'
 import SocialIcon from '@/components/social-icons'
 
-type Props = { author: Authors }
-
-// First thing a visitor sees: who this is, in one glance, with ways to get in touch.
-// The graph section lays it out: above the map on small screens, over its corner on wide ones.
-export default function Intro({ author }: Props) {
-  const { name, avatar, occupation, company, email, github, linkedin } = author
+export default function Intro({ author }: { author: Authors }) {
+  const { name, avatar, email, github, linkedin } = author
   return (
-    <div className="flex flex-col gap-6 pb-8 pt-8 sm:flex-row sm:items-center sm:gap-8 xl:items-start xl:p-0">
+    <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-4 py-6 sm:gap-x-7 sm:py-9 xl:py-0">
       {avatar && (
         <Image
           src={avatar}
@@ -19,38 +15,34 @@ export default function Intro({ author }: Props) {
           width={144}
           height={144}
           priority
-          className="h-28 w-28 shrink-0 rounded-full object-cover sm:h-36 sm:w-36 xl:h-28 xl:w-28"
+          className="h-16 w-16 rounded-full object-cover min-[370px]:h-20 min-[370px]:w-20 sm:row-span-3 sm:h-28 sm:w-28 sm:self-start"
         />
       )}
-      <div className="space-y-3">
+      <div>
         <h1
           id={INTRO_NAME_ID}
-          className="text-4xl font-extrabold tracking-tight text-gray-900 dark:text-gray-100 sm:text-5xl xl:text-4xl"
+          className="text-[clamp(1.625rem,9vw,2.25rem)] font-bold leading-none tracking-tight text-gray-900 dark:text-gray-100 sm:text-5xl"
         >
           {name}
         </h1>
-        {occupation && (
-          <p className="text-lg font-medium text-gray-700 dark:text-gray-300">
-            {occupation}
-            {company && ` at ${company}`}
-          </p>
-        )}
-        <p className="max-w-2xl text-gray-600 dark:text-gray-400">
-          I work in analytics engineering and data quality: I own the CI/CD releases and data
-          observability for a 3,800+ model dbt and Snowflake warehouse. This map shows how that
-          connects to everything else I'm into: take a tour, or click anything.
+        <p className="text-balance mt-1 text-base font-medium text-gray-700 dark:text-gray-300 sm:text-lg">
+          Analytics engineering &amp; data quality
         </p>
-        <div className="flex items-center space-x-4 pt-1">
-          <SocialIcon kind="mail" href={email ? `mailto:${email}` : undefined} size={6} />
-          <SocialIcon kind="github" href={github} size={6} />
-          <SocialIcon kind="linkedin" href={linkedin} size={6} />
-          <Link
-            href="/#experience"
-            className="rounded-md border border-gray-300 bg-white/80 px-3 py-1 text-sm font-medium text-gray-800 hover:border-primary-500 hover:text-primary-600 dark:border-gray-600 dark:bg-gray-950/70 dark:text-gray-100 dark:hover:text-primary-400"
-          >
-            Experience ↓
-          </Link>
-        </div>
+      </div>
+      <p className="col-span-full max-w-xl leading-relaxed text-gray-700 dark:text-gray-300 sm:col-start-2">
+        I manage releases for 3,800+ dbt models at Churchill Downs. When a number looks wrong, I
+        follow it through Snowflake to figure out what happened.
+      </p>
+      <div className="col-span-full flex items-center gap-5 sm:col-start-2">
+        <Link
+          href="/#experience"
+          className="rounded-md bg-primary-500 px-4 py-2.5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-600"
+        >
+          Explore my work ↓
+        </Link>
+        <SocialIcon kind="github" href={github} size={6} />
+        <SocialIcon kind="linkedin" href={linkedin} size={6} />
+        <SocialIcon kind="mail" href={email ? `mailto:${email}` : undefined} size={6} />
       </div>
     </div>
   )

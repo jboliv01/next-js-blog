@@ -29,13 +29,13 @@ const Card: React.FC<CardProps> = ({ title, description, imgSrcs = [], links = [
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:shadow-lg dark:border-gray-800 dark:bg-gray-900">
+    <div className="flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:shadow-lg dark:border-gray-800 dark:bg-gray-900">
       {imgSrcs.length > 0 && (
         <div className="relative aspect-video w-full overflow-hidden">
           <Image
             alt={title}
             src={imgSrcs[currentIndex]}
-            className="h-full w-full object-cover object-center transition-all duration-300 hover:scale-105"
+            className="h-full w-full object-cover object-left transition-all duration-300 hover:scale-105"
             width={800}
             height={450}
           />
@@ -59,8 +59,8 @@ const Card: React.FC<CardProps> = ({ title, description, imgSrcs = [], links = [
           )}
         </div>
       )}
-      <div className="p-6">
-        <h3 className="mb-3 text-xl font-bold text-gray-900 dark:text-white">
+      <div className="flex flex-1 flex-col p-5">
+        <h3 className="mb-3 text-lg font-bold tracking-tight text-gray-900 dark:text-white">
           {href ? (
             <Link href={href} className="hover:text-primary-400">
               {title}
@@ -69,18 +69,20 @@ const Card: React.FC<CardProps> = ({ title, description, imgSrcs = [], links = [
             title
           )}
         </h3>
-        <p className="mb-4 text-gray-600 dark:text-gray-300">{description}</p>
+        <p className="mb-4 text-[15px] leading-relaxed text-gray-600 dark:text-gray-300">
+          {description}
+        </p>
         {children}
         {links.length > 0 && (
-          <div className="mt-5 flex flex-wrap items-center gap-2">
+          <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">
             {links.map((l, i) => (
               <Link
                 key={l.href}
                 href={l.href}
                 className={
                   i === 0
-                    ? 'inline-flex items-center rounded-md bg-primary-500 px-3.5 py-1.5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-600'
-                    : 'inline-flex items-center rounded-md border border-gray-300 px-3.5 py-1.5 text-sm font-medium text-gray-800 transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-gray-700 dark:text-gray-200 dark:hover:text-primary-400'
+                    ? 'inline-flex items-center rounded-md bg-primary-500 px-2.5 py-2 text-xs font-medium text-on-primary transition-colors hover:bg-primary-600'
+                    : 'inline-flex items-center rounded-md border border-gray-300 px-2.5 py-2 text-xs font-medium text-gray-800 transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-gray-700 dark:text-gray-200 dark:hover:text-primary-400'
                 }
               >
                 {l.label}
