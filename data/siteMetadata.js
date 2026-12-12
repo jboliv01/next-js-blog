@@ -4,14 +4,14 @@ const siteMetadata = {
   author: 'Jonah Oliver',
   headerTitle: 'Jonah Oliver',
   description:
-    'Data professional in Louisville, Kentucky, working on data quality, dbt and Snowflake. A map of my work, projects and the books and games in between.',
+    'I manage releases for 3,800+ dbt models at Churchill Downs. Explore my career, data projects, and how I use SQL and Snowflake to investigate reporting issues.',
   language: 'en-us',
   // A visitor's saved preference takes precedence over this default.
   theme: 'dark', // system, dark or light
   siteUrl: 'https://jonahboliver.com',
   siteRepo: 'https://github.com/jboliv01/next-js-blog',
   siteLogo: '/static/favicons/blob-scene-haikei-favicon-16x16.png',
-  socialBanner: '/static/images/blob-scene-haikei-social-banner.png',
+  socialBanner: '/static/images/jonah-oliver-portfolio.png',
   email: 'jboliv01@gmail.com',
   github: 'https://github.com/jboliv01',
   twitter: 'https://twitter.com/jonah_oliver',
