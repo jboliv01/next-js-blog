@@ -14,6 +14,15 @@ const space_grotesk = Space_Grotesk({
   variable: '--font-space-grotesk',
 })
 
+const shareTitle = `${siteMetadata.title} | Analytics Engineering & Data Quality`
+const shareImage = {
+  url: new URL(siteMetadata.socialBanner, siteMetadata.siteUrl),
+  width: 1200,
+  height: 630,
+  type: 'image/png',
+  alt: 'Jonah Oliver’s portrait and name on a dark teal background with a single graph line',
+}
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteMetadata.siteUrl),
   title: {
@@ -22,11 +31,11 @@ export const metadata: Metadata = {
   },
   description: siteMetadata.description,
   openGraph: {
-    title: siteMetadata.title,
+    title: shareTitle,
     description: siteMetadata.description,
     url: './',
     siteName: siteMetadata.title,
-    images: [siteMetadata.socialBanner],
+    images: [shareImage],
     locale: 'en_US',
     type: 'website',
   },
@@ -48,9 +57,10 @@ export const metadata: Metadata = {
     },
   },
   twitter: {
-    title: siteMetadata.title,
+    title: shareTitle,
+    description: siteMetadata.description,
     card: 'summary_large_image',
-    images: [siteMetadata.socialBanner],
+    images: [shareImage],
   },
 }
 
