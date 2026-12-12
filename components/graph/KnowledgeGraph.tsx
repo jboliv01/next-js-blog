@@ -272,11 +272,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   const [pickingFrom, setPickingFrom] = useState<string | null>(null)
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
-  const allTypes = useMemo(
-    () => Object.keys(graph.nodeTypes).filter((t) => graph.stats.byType[t] > 0),
-    [graph]
-  )
-  const [activeTypes, setActiveTypes] = useState<Set<string>>(() => new Set(allTypes))
+  const overview = !selectedId && !stops
+  const [hiddenDomains, setHiddenDomains] = useState<Domain[]>([])
 
   // ---- simulation data (built once per graph) --------------------------------
   const { nodes, links, byId, adjacency } = useMemo(() => {
@@ -318,8 +315,11 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     [stops, adjacency]
   )
   const visibleIds = useMemo(
-    () => new Set(nodes.filter((n) => activeTypes.has(n.type)).map((n) => n.id)),
-    [nodes, activeTypes]
+    () =>
+      new Set(
+        nodes.filter((n) => !hiddenDomains.includes(DOMAIN_OF[n.type] ?? 'craft')).map((n) => n.id)
+      ),
+    [nodes, hiddenDomains]
   )
   const visibleLinks = useMemo(
     () => links.filter((l) => visibleIds.has(l.source) && visibleIds.has(l.target)),
@@ -560,10 +560,11 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   }, [])
 
   const laidOut = tick > 0
+  // Refit after returning to the overview or changing its category filters.
   useEffect(() => {
-    if (laidOut) reframeRef.current()
+    if (laidOut && overview) reframeRef.current()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visibleIds])
+  }, [visibleIds, overview])
   // When the window resizes (or the layout switches between stacked and wide), frame again
   // whatever is showing: the tour, the spotlight, the selection, or the whole map.
   const reframeRef = useRef<() => void>(() => {})
@@ -612,6 +613,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   const selectNode = useCallback(
     (id: string | null, pan = false) => {
       panelBody.current?.scrollTo(0, 0)
+      setHiddenDomains([])
+      setHoverId(null)
       setSelectedId(id)
       setPath(null)
       // Read the route now: by the time the updater runs, stops has been cleared below.
@@ -627,19 +630,17 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       setPickingFrom(null)
       syncUrl({ node: id })
       if (id && pan) centerOn(id)
-      if (id && !activeTypes.has(byId.get(id)!.type)) {
-        setActiveTypes((prev) => new Set(prev).add(byId.get(id)!.type))
-      }
     },
-    [centerOn, activeTypes, byId]
+    [centerOn]
   )
 
   const showRoute = useCallback(
     (via: string[]) => {
       const spot = isSpotlight(via) ? spotlightOf(adjacency, via) : null
       const p = spot ? null : routeThrough(adjacency, via)
-      const shown = spot ? [...spot.lit] : p
       panelBody.current?.scrollTo(0, 0)
+      setHiddenDomains([])
+      setHoverId(null)
       setExpanded(true)
       // On a phone, bring the map and the beginning of the story into view together.
       if (window.innerWidth < 1280) {
@@ -657,15 +658,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       setSearchOpen(false)
       setPickingFrom(null)
       syncUrl({ path: via.join(',') })
-      if (shown) {
-        // Turn on any filtered-out type the route needs.
-        setActiveTypes((prev) => {
-          const missing = shown.map((id) => byId.get(id)!.type).filter((t) => !prev.has(t))
-          return missing.length ? new Set([...prev, ...missing]) : prev
-        })
-      }
     },
-    [adjacency, byId]
+    [adjacency]
   )
   const showPath = useCallback((from: string, to: string) => showRoute([from, to]), [showRoute])
 
@@ -849,34 +843,19 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   const routeName = (via: string[]) =>
     findRoute(via)?.label ?? `${byId.get(via[0])?.label} → ${byId.get(via[via.length - 1])?.label}`
 
-  // The whole map again: no route, no selection, every type shown.
-  const showOverview = () => {
-    selectNode(null)
-    setActiveTypes(new Set(allTypes))
-    fit(true)
-  }
-
-  // The legend doubles as a filter: one toggle per color family.
+  // Category filters are only available when exploring the whole map.
   const domains = Object.keys(DOMAIN_LABEL) as Domain[]
-  const typesOf = (d: Domain) => allTypes.filter((t) => (DOMAIN_OF[t] ?? 'craft') === d)
-  const domainOn = (d: Domain) => typesOf(d).some((t) => activeTypes.has(t))
   const toggleDomain = (d: Domain) =>
-    setActiveTypes((prev) => {
-      const next = new Set(prev)
-      const on = typesOf(d).some((t) => prev.has(t))
-      for (const t of typesOf(d)) {
-        if (on) next.delete(t)
-        else next.add(t)
-      }
-      return next
-    })
+    setHiddenDomains((prev) =>
+      prev.includes(d) ? prev.filter((domain) => domain !== d) : [...prev, d]
+    )
 
   // The legend doubles as a filter by color family. It sits inside the canvas (as chips) in
   // the stacked layout and in the panel's footer (as plain text) on wide screens.
   const legend = (className: string, plain = false) => (
     <div className={className}>
       {domains.map((d) => {
-        const on = domainOn(d)
+        const on = !hiddenDomains.includes(d)
         const look = plain
           ? on
             ? 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'
@@ -1196,7 +1175,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
             }`}
             role="img"
             aria-label="Interactive knowledge graph of my work, tools and interests. The sections below cover the same ground in text."
-            onClick={() => (pickingFrom ? setPickingFrom(null) : selectNode(null))}
+            onClick={() => selectNode(null)}
           >
             <g transform={transform.toString()}>
               {laidOut &&
@@ -1363,7 +1342,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
             </div>
           )}
           {/* Legend, top left, in the stacked layout */}
-          {!searchOpen &&
+          {overview &&
+            !searchOpen &&
             legend('absolute left-2 top-2 flex max-w-[calc(100%_-_3.5rem)] xl:hidden')}
 
           {/* Search, opened from the magnifier in the controls (stacked layout) */}
@@ -1441,7 +1421,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                     type="button"
                     aria-pressed={on}
                     title={on ? 'Back to the whole map' : undefined}
-                    onClick={() => (on ? showOverview() : showRoute(r.stops))}
+                    onClick={() => (on ? selectNode(null) : showRoute(r.stops))}
                     className={`rounded-full border px-2.5 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 ${
                       on
                         ? 'border-primary-500 bg-primary-500 text-on-primary'
@@ -1531,9 +1511,11 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
             ) : null}
           </div>
           {/* What the colors mean; each one also hides or shows its family (wide screens) */}
-          <div className="hidden shrink-0 border-t border-gray-300 py-3 dark:border-gray-700 xl:block">
-            {legend('flex items-center justify-between gap-3', true)}
-          </div>
+          {overview && (
+            <div className="hidden shrink-0 border-t border-gray-300 py-3 dark:border-gray-700 xl:block">
+              {legend('flex items-center justify-between gap-3', true)}
+            </div>
+          )}
         </aside>
       </div>
     </div>
