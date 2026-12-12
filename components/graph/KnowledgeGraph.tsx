@@ -719,6 +719,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     return s
   }, [focusId, adjacency])
   const pathSet = useMemo(() => (path ? new Set(path) : null), [path])
+  const isEndpoint = (id: string) => !!path && (id === path[0] || id === path[path.length - 1])
+  const labelRadius = (n: SimNode) => radiusFor(n) + (isEndpoint(n.id) ? 5 : 0)
   const nearby = useMemo(() => {
     const ids = new Set<string>()
     if (layout && path) {
@@ -1061,7 +1063,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     const background: Box[] = []
     for (const n of nodes) {
       if (!visibleIds.has(n.id)) continue
-      const r = radiusFor(n)
+      const r = labelRadius(n)
       const box: Box = [n.x - r, n.y - r, n.x + r, n.y + r]
       if (isEmphasised(n.id)) placed.push(box)
       else if (layout) background.push(box)
@@ -1087,7 +1089,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     for (const { n, prio } of candidates) {
       const context = layout && prio === 1
       if (context && contextLabels >= (compact ? 3 : 6)) break
-      const r = radiusFor(n)
+      const r = labelRadius(n)
       const fs = labelSize(n)
       const half = (labelText(n).length * fs * 0.56 + 4) / 2
       const below: [number, number, number, number] = [
@@ -1271,20 +1273,31 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                 visibleNodes.map((n) => {
                   const r = radiusFor(n)
                   const d = DOMAIN_OF[n.type] ?? 'craft'
-                  // Ring both ends of a route (the start is also the selection).
-                  const ringed =
-                    n.id === selectedId ||
-                    (!!path && n.id === path[path.length - 1]) ||
-                    (!!spot && spot.hubs.includes(n.id))
+                  const endpoint = isEndpoint(n.id)
+                  const ringed = endpoint || n.id === selectedId || spot?.hubs.includes(n.id)
+                  const labelR = labelRadius(n)
+                  // Start each fade just before the incoming line reaches the stop.
+                  const step = path?.indexOf(n.id) ?? -1
+                  const waiting = step > 0 && !routeDrawn
                   const side = labelSide.get(n.id)
                   return (
                     <g
                       key={n.id}
                       data-node={n.id}
                       transform={`translate(${n.x},${n.y})`}
-                      opacity={nodeOpacity(n.id)}
-                      className="cursor-pointer transition-opacity duration-300 motion-reduce:transition-none"
-                      style={{ touchAction: 'none' }}
+                      opacity={waiting ? 0.24 : nodeOpacity(n.id)}
+                      className={`cursor-pointer motion-reduce:transition-none ${
+                        waiting
+                          ? 'transition-none motion-reduce:opacity-100'
+                          : step >= 0
+                            ? 'transition-opacity duration-200'
+                            : 'transition-opacity duration-300'
+                      }`}
+                      style={{
+                        touchAction: 'none',
+                        transitionDelay:
+                          step > 0 && routeDrawn ? `${(step - 0.4) * drawStep}ms` : undefined,
+                      }}
                       onPointerDown={(e) => onNodePointerDown(e, n)}
                       onPointerMove={onNodePointerMove}
                       onPointerUp={(e) => onNodePointerUp(e, n)}
@@ -1295,8 +1308,12 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                       <title>
                         {n.label} · {TYPE_SINGULAR[n.type] ?? n.type}
                       </title>
-                      {/* larger hit target than the mark */}
-                      <circle r={r + 8} fill="transparent" />
+                      {/* The larger hit target doubles as a soft halo at each end. */}
+                      <circle
+                        r={r + 8}
+                        fill={endpoint ? DOMAIN_COLOR.work : 'transparent'}
+                        fillOpacity={0.14}
+                      />
                       <circle
                         r={r}
                         fill={DOMAIN_COLOR[d]}
@@ -1306,19 +1323,23 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                       />
                       {side && (
                         <text
-                          x={side === 'right' ? r + 4 : side === 'left' ? -(r + 4) : 0}
+                          x={side === 'right' ? labelR + 4 : side === 'left' ? -(labelR + 4) : 0}
                           y={
                             side === 'below'
-                              ? r + labelSize(n) + 1
+                              ? labelR + labelSize(n) + 1
                               : side === 'above'
-                                ? -(r + 5)
+                                ? -(labelR + 5)
                                 : labelSize(n) * 0.35
                           }
                           textAnchor={
                             side === 'right' ? 'start' : side === 'left' ? 'end' : 'middle'
                           }
                           className={`pointer-events-none ${
-                            spot?.hubs.includes(n.id) ? 'font-bold' : 'font-medium'
+                            endpoint || spot?.hubs.includes(n.id)
+                              ? 'font-bold'
+                              : step >= 0
+                                ? 'font-semibold'
+                                : 'font-medium'
                           } ${
                             isSecondary(n.id)
                               ? 'fill-gray-600 dark:fill-gray-300'
