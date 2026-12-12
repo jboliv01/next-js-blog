@@ -381,6 +381,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
   }, [size])
 
   // ---- fit the whole graph into view -----------------------------------------
+  const frameRef = useRef<ReturnType<typeof freeRect>>()
   const fit = useCallback(
     (animate: boolean, onlyIds?: Iterable<string>) => {
       const svg = svgRef.current
@@ -398,6 +399,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       const minY = Math.min(...ys) - 40
       const maxY = Math.max(...ys) + 40
       const fr = freeRect()
+      frameRef.current = fr
       // Cap below 1.6, where every label appears, so a tight route stays readable.
       const k = Math.min(1.5, 0.95 / Math.max((maxX - minX) / fr.w, (maxY - minY) / fr.h))
       const t = zoomIdentity
@@ -413,6 +415,9 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
 
   // ---- force layout -----------------------------------------------------------
   const portrait = size.w < 640
+  const compact = size.w >= 1280 && size.h < 710
+  const offsets = portrait ? undefined : findRoute(path)?.layout
+  const layout = offsets?.length === path?.length ? offsets : undefined
   const measured = size.w > 0
   useEffect(() => {
     // Retain the visitor’s bearings when drilling into a node from a tour.
@@ -420,17 +425,28 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     simRef.current?.stop()
     const { w, h } = size
     // Seed positions by domain so the three areas settle into three regions.
-    const seed: Record<Domain, [number, number]> = {
-      work: [w * 0.3, h * 0.4],
-      craft: [w * 0.7, h * 0.4],
-      life: [w * 0.5, h * 0.75],
-    }
-    // Anchor tour stops in reading order. A shallow wave keeps the labels
-    // away from the connecting lines. The surrounding nodes remain force-directed.
+    const seed: Record<Domain, [number, number]> = layout
+      ? {
+          work: [w / 2 - 160, h / 2],
+          craft: [w / 2 + 60, h / 2 - 30],
+          life: [w / 2 + 180, h / 2 + 190],
+        }
+      : {
+          work: [w * 0.3, h * 0.4],
+          craft: [w * 0.7, h * 0.4],
+          life: [w * 0.5, h * 0.75],
+        }
+    // Let each curated path bend through its cluster. Keep the vertical phone
+    // layout and the evenly spaced fallback for arbitrary paths and spotlights.
     const spine = new Map<string, [number, number]>()
     const anchors = path ?? spot?.hubs ?? []
     if (anchors.length > 1) {
       anchors.forEach((id, i) => {
+        if (layout) {
+          const [x, y] = layout[i]
+          spine.set(id, [w / 2 + x, h / 2 + y * (compact ? 0.62 : 1)])
+          return
+        }
         const t = i / (anchors.length - 1)
         const along = (portrait ? 420 : 820) * (t - 0.5)
         const across = (portrait ? 82 : 103) * Math.sin(2 * Math.PI * (t - 0.16))
@@ -509,7 +525,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     else fit(false, path ?? spot?.lit)
     // Recompute for new tours and orientation changes. Other resizes just re-fit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, links, path, spot, portrait, measured])
+  }, [nodes, links, path, spot, portrait, compact, layout, measured])
 
   useEffect(
     () => () => {
@@ -703,6 +719,17 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     return s
   }, [focusId, adjacency])
   const pathSet = useMemo(() => (path ? new Set(path) : null), [path])
+  const nearby = useMemo(() => {
+    const ids = new Set<string>()
+    if (layout && path) {
+      for (const id of path) {
+        for (const edge of adjacency.get(id) ?? []) {
+          ids.add(edge.source === id ? edge.target : edge.source)
+        }
+      }
+    }
+    return ids
+  }, [layout, path, adjacency])
   // Time per hop when a route draws itself: the whole route takes about one second at most.
   const drawStep = path && path.length > 1 ? Math.min(180, 1000 / (path.length - 1)) : 0
 
@@ -722,11 +749,12 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       return spotStrong(id) ? 1 : spotDimmed(id) ? 0.3 : 0.65
     }
     // Off-route nodes stay faintly visible, so the rest of the map reads as context.
-    if (pathSet) return pathSet.has(id) || hoverId === id ? 1 : 0.18
+    if (pathSet) return pathSet.has(id) || hoverId === id ? 1 : nearby.has(id) ? 0.44 : 0.18
     if (neighborIds) return neighborIds.has(id) ? 1 : 0.18
     return 1
   }
   const linkOpacity = (l: SimLink) => {
+    if (layout) return pathSet?.has(l.source) || pathSet?.has(l.target) ? 0.28 : 0.13
     if (pathSet || spot) return 0.08
     if (focusId) return l.source === focusId || l.target === focusId ? 0.9 : 0.08
     return 0.45
@@ -1002,7 +1030,9 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
     const k = transform.k || 1
     if (spot?.hubs.includes(n.id)) return Math.max(base, 14 / k)
     if (spot?.lit.has(n.id)) return Math.max(base, (isSecondary(n.id) ? 10.5 : 11.5) / k)
+    if (layout && pathSet?.has(n.id)) return Math.max(12, 14 / k)
     if (isEmphasised(n.id)) return Math.max(base, 13.5 / k)
+    if (nearby.has(n.id)) return Math.max(10, 11 / k)
     return base
   }
   type Side = 'below' | 'above' | 'right' | 'left'
@@ -1017,9 +1047,8 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
             ? 3
             : spot?.lit.has(n.id) || (!pathSet && neighborIds?.has(n.id))
               ? 2
-              : // Faded background nodes get no label while a tour or spotlight is showing,
-                // so stray names don't drift under the intro and the panel.
-                !pathSet && !spot && (transform.k > 1.6 || (n.weight >= 5 && n.type !== 'post'))
+              : (nearby.has(n.id) && DOMAIN_OF[n.type] !== 'work') ||
+                  (!pathSet && !spot && (transform.k > 1.6 || (n.weight >= 5 && n.type !== 'post')))
                 ? 1
                 : 0
         return { n, prio }
@@ -1028,15 +1057,36 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
       .sort((a, b) => b.prio - a.prio || b.n.weight - a.n.weight)
     // Boxes in graph units (labels scale with the zoom, so overlap does not depend on it).
     type Box = [number, number, number, number]
-    const placed: Box[] = nodes
-      .filter((n) => visibleIds.has(n.id) && isEmphasised(n.id))
-      .map((n) => {
-        const r = radiusFor(n)
-        return [n.x - r, n.y - r, n.x + r, n.y + r]
-      })
-    const hits = (b: [number, number, number, number]) =>
-      placed.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1])
+    const placed: Box[] = []
+    const background: Box[] = []
+    for (const n of nodes) {
+      if (!visibleIds.has(n.id)) continue
+      const r = radiusFor(n)
+      const box: Box = [n.x - r, n.y - r, n.x + r, n.y + r]
+      if (isEmphasised(n.id)) placed.push(box)
+      else if (layout) background.push(box)
+    }
+    // Reserve the stroke as well as the circles. Small overlapping boxes
+    // follow diagonal links without blocking the whole area between stops.
+    if (layout && path) {
+      for (let i = 1; i < path.length; i++) {
+        const a = byId.get(path[i - 1])!
+        const b = byId.get(path[i])!
+        const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 5)
+        for (let j = 1; j < steps; j++) {
+          const x = a.x + ((b.x - a.x) * j) / steps
+          const y = a.y + ((b.y - a.y) * j) / steps
+          placed.push([x - 3, y - 3, x + 3, y + 3])
+        }
+      }
+    }
+    const hits = (b: Box, boxes: Box[]) =>
+      boxes.some((p) => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1])
+    const frame = frameRef.current
+    let contextLabels = 0
     for (const { n, prio } of candidates) {
+      const context = layout && prio === 1
+      if (context && contextLabels >= (compact ? 3 : 6)) break
       const r = radiusFor(n)
       const fs = labelSize(n)
       const half = (labelText(n).length * fs * 0.56 + 4) / 2
@@ -1076,15 +1126,29 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
         if (transform.applyX(n.x) < size.w / 2) sides.reverse()
         options.unshift(...sides)
       }
-      const inFrame = ([, box]: [Side, Box]) =>
-        transform.applyX(box[0]) >= 4 && transform.applyX(box[2]) <= size.w - 4
-      const free = options.find((option) => inFrame(option) && !hits(option[1]))
-      const [side, box] = free ?? (prio === 3 ? options.find(inFrame) ?? options[0] : [null, null])
+      const inFrame = ([, box]: [Side, Box]) => {
+        if (context && frame) {
+          if (transform.applyY(box[1]) < frame.y || transform.applyY(box[3]) > frame.y + frame.h)
+            return false
+          if (transform.applyX(box[2]) > frame.x + frame.w) return false
+        }
+        return transform.applyX(box[0]) >= 4 && transform.applyX(box[2]) <= size.w - 4
+      }
+      // A route label can cover a faint background dot if that keeps the line clear.
+      const clear = options.filter((option) => inFrame(option) && !hits(option[1], placed))
+      const free = clear.find(([, box]) => !hits(box, background))
+      const [side, box] =
+        free ?? (prio === 3 ? clear[0] ?? options.find(inFrame) ?? options[0] : [null, null])
       if (!side || !box) continue
+      if (context) contextLabels++
       placed.push(box)
       labelSide.set(n.id, side)
     }
   }
+
+  const visibleNodes = nodes.filter((n) => visibleIds.has(n.id))
+  // Paint the route last so its labels stay on top of the surrounding cluster.
+  if (layout) visibleNodes.sort((a, b) => Number(isEmphasised(a.id)) - Number(isEmphasised(b.id)))
 
   return (
     <div className={HERO_ROOT_CLASS}>
@@ -1204,74 +1268,72 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
                   })
                 )}
               {laidOut &&
-                nodes
-                  .filter((n) => visibleIds.has(n.id))
-                  .map((n) => {
-                    const r = radiusFor(n)
-                    const d = DOMAIN_OF[n.type] ?? 'craft'
-                    // Ring both ends of a route (the start is also the selection).
-                    const ringed =
-                      n.id === selectedId ||
-                      (!!path && n.id === path[path.length - 1]) ||
-                      (!!spot && spot.hubs.includes(n.id))
-                    const side = labelSide.get(n.id)
-                    return (
-                      <g
-                        key={n.id}
-                        data-node={n.id}
-                        transform={`translate(${n.x},${n.y})`}
-                        opacity={nodeOpacity(n.id)}
-                        className="cursor-pointer transition-opacity duration-300 motion-reduce:transition-none"
-                        style={{ touchAction: 'none' }}
-                        onPointerDown={(e) => onNodePointerDown(e, n)}
-                        onPointerMove={onNodePointerMove}
-                        onPointerUp={(e) => onNodePointerUp(e, n)}
-                        onPointerEnter={() => setHoverId(n.id)}
-                        onPointerLeave={() => setHoverId((h) => (h === n.id ? null : h))}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <title>
-                          {n.label} · {TYPE_SINGULAR[n.type] ?? n.type}
-                        </title>
-                        {/* larger hit target than the mark */}
-                        <circle r={r + 8} fill="transparent" />
-                        <circle
-                          r={r}
-                          fill={DOMAIN_COLOR[d]}
-                          strokeWidth={ringed ? 3 : 2}
-                          className={ringed ? 'stroke-[#ae4828] dark:stroke-[#ffa477]' : undefined}
-                          style={ringed ? undefined : { stroke: DOMAIN_STROKE[d] }}
-                        />
-                        {side && (
-                          <text
-                            x={side === 'right' ? r + 4 : side === 'left' ? -(r + 4) : 0}
-                            y={
-                              side === 'below'
-                                ? r + labelSize(n) + 1
-                                : side === 'above'
-                                  ? -(r + 5)
-                                  : labelSize(n) * 0.35
-                            }
-                            textAnchor={
-                              side === 'right' ? 'start' : side === 'left' ? 'end' : 'middle'
-                            }
-                            className={`pointer-events-none ${
-                              spot?.hubs.includes(n.id) ? 'font-bold' : 'font-medium'
-                            } ${
-                              isSecondary(n.id)
-                                ? 'fill-gray-600 dark:fill-gray-300'
-                                : 'fill-gray-800 dark:fill-gray-200'
-                            }`}
-                            style={{ paintOrder: 'stroke', fontSize: labelSize(n) }}
-                            stroke="var(--kg-halo)"
-                            strokeWidth={3}
-                          >
-                            {labelText(n)}
-                          </text>
-                        )}
-                      </g>
-                    )
-                  })}
+                visibleNodes.map((n) => {
+                  const r = radiusFor(n)
+                  const d = DOMAIN_OF[n.type] ?? 'craft'
+                  // Ring both ends of a route (the start is also the selection).
+                  const ringed =
+                    n.id === selectedId ||
+                    (!!path && n.id === path[path.length - 1]) ||
+                    (!!spot && spot.hubs.includes(n.id))
+                  const side = labelSide.get(n.id)
+                  return (
+                    <g
+                      key={n.id}
+                      data-node={n.id}
+                      transform={`translate(${n.x},${n.y})`}
+                      opacity={nodeOpacity(n.id)}
+                      className="cursor-pointer transition-opacity duration-300 motion-reduce:transition-none"
+                      style={{ touchAction: 'none' }}
+                      onPointerDown={(e) => onNodePointerDown(e, n)}
+                      onPointerMove={onNodePointerMove}
+                      onPointerUp={(e) => onNodePointerUp(e, n)}
+                      onPointerEnter={() => setHoverId(n.id)}
+                      onPointerLeave={() => setHoverId((h) => (h === n.id ? null : h))}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <title>
+                        {n.label} · {TYPE_SINGULAR[n.type] ?? n.type}
+                      </title>
+                      {/* larger hit target than the mark */}
+                      <circle r={r + 8} fill="transparent" />
+                      <circle
+                        r={r}
+                        fill={DOMAIN_COLOR[d]}
+                        strokeWidth={ringed ? 3 : 2}
+                        className={ringed ? 'stroke-[#ae4828] dark:stroke-[#ffa477]' : undefined}
+                        style={ringed ? undefined : { stroke: DOMAIN_STROKE[d] }}
+                      />
+                      {side && (
+                        <text
+                          x={side === 'right' ? r + 4 : side === 'left' ? -(r + 4) : 0}
+                          y={
+                            side === 'below'
+                              ? r + labelSize(n) + 1
+                              : side === 'above'
+                                ? -(r + 5)
+                                : labelSize(n) * 0.35
+                          }
+                          textAnchor={
+                            side === 'right' ? 'start' : side === 'left' ? 'end' : 'middle'
+                          }
+                          className={`pointer-events-none ${
+                            spot?.hubs.includes(n.id) ? 'font-bold' : 'font-medium'
+                          } ${
+                            isSecondary(n.id)
+                              ? 'fill-gray-600 dark:fill-gray-300'
+                              : 'fill-gray-800 dark:fill-gray-200'
+                          }`}
+                          style={{ paintOrder: 'stroke', fontSize: labelSize(n) }}
+                          stroke="var(--kg-halo)"
+                          strokeWidth={3}
+                        >
+                          {labelText(n)}
+                        </text>
+                      )}
+                    </g>
+                  )
+                })}
             </g>
           </svg>
           {!laidOut && (

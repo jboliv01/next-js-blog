@@ -5,6 +5,8 @@ export type Route = {
   label: string
   title: string
   stops: string[]
+  // Offsets from the center of the desktop graph, in stop order.
+  layout?: [number, number][]
   notes: Record<string, string>
   detail?: { label: string; section: string }
   spotlight?: boolean
@@ -18,6 +20,14 @@ export const ROUTES: Route[] = [
     label: 'My career',
     title: 'From dashboards to data quality',
     stops: ['kfc', 'power-bi', 'yum-brands', 'ci-cd', 'dbt', 'churchill-downs'],
+    layout: [
+      [-161, 103],
+      [-225, -4],
+      [-117, -87],
+      [28, -105],
+      [70, -4],
+      [209, 53],
+    ],
     detail: experience,
     notes: {
       kfc: 'I started in operations, building a Power BI dashboard to track upgrades at 3,800+ restaurants.',
@@ -45,6 +55,14 @@ export const ROUTES: Route[] = [
     label: 'Data quality',
     title: 'Can we trust the new feed?',
     stops: ['aws', 'snowflake', 'dbt', 'datadog', 'data-quality', 'microstrategy'],
+    layout: [
+      [-240, 45],
+      [-154, -68],
+      [-50, -32],
+      [13, 94],
+      [142, 63],
+      [211, -86],
+    ],
     detail: experience,
     notes: {
       snowflake:
@@ -83,6 +101,16 @@ export const DEFAULT_ROUTE: Route = {
     'the-odyssey',
     'greek-mythology',
     'hades',
+  ],
+  layout: [
+    [-349, 52],
+    [-306, -84],
+    [-77, -102],
+    [-71, 4],
+    [61, 98],
+    [163, 72],
+    [217, -46],
+    [340, -90],
   ],
   notes: {
     'churchill-downs': 'How do you turn a hotel stay or a day at the races into a data model?',
