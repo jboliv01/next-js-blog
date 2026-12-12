@@ -11,7 +11,8 @@ export type Project = {
 const projectsData: Project[] = [
   {
     title: 'NYC Taxi Analytics Warehouse',
-    description: `Analytics engineering on NYC taxi trip data (2019–2020 green and yellow, plus FHV). Raw files are ingested into Google Cloud Storage and BigQuery with Mage pipelines that use dynamic blocks to stay within memory limits. dbt staging and core models, with tests, join the trips into a single fact table, deployed through dbt Cloud jobs with CI, and visualized in a Looker Studio dashboard.`,
+    description:
+      'I combined two years of NYC taxi and for-hire trips in one warehouse so you can compare ride volumes across services and neighborhoods.',
     imgSrcs: [
       '/static/images/de-zc/w4/dashboard.png',
       '/static/images/de-zc/w4/dbt-dag.png',
@@ -23,22 +24,34 @@ const projectsData: Project[] = [
         label: 'Dashboard',
         href: 'https://lookerstudio.google.com/embed/reporting/e6b2c2a8-4d71-440c-9c9c-e7d06651eef0/page/2b9qD',
       },
-      { label: 'Pipeline code', href: 'https://github.com/jboliv01/MagePipelines' },
+      { label: 'Code', href: 'https://github.com/jboliv01/MagePipelines' },
     ],
     graphId: 'nyc-taxi-analytics',
   },
   {
     title: 'Yelp Review Trends Pipeline',
-    description: `A batch pipeline over the ~8GB Yelp academic dataset. Dagster orchestrates the full flow: it pulls the data from Kaggle into AWS S3, spins up an EMR cluster to partition the 5GB reviews file with PySpark, loads the results into MotherDuck with DuckDB, and runs dbt staging and mart models. A Streamlit dashboard shows review trends by category and over time.`,
+    description:
+      'I processed 8 GB of Yelp data to explore how review trends vary by business category and change over time.',
     imgSrcs: [
+      '/static/images/de-zc/w4/dashboard_yelp.png',
       '/static/images/de-zc-capstone-dag.png',
       '/static/images/de-zc/w5/spark-job-complete.png',
-      '/static/images/de-zc/w4/dashboard_yelp.png',
     ],
     links: [
       { label: 'GitHub', href: 'https://github.com/jboliv01/yelp_end_to_end_batch_pipeline' },
     ],
     graphId: 'yelp-pipeline',
+  },
+  {
+    title: 'Personal Knowledge Graph',
+    description:
+      'I built this site’s interactive map to connect my work, books and games. Automated checks catch broken connections before each release.',
+    imgSrcs: ['/static/images/knowledge-graph.svg'],
+    links: [
+      { label: 'Explore map', href: '/graph' },
+      { label: 'Source', href: 'https://github.com/jboliv01/next-js-blog' },
+    ],
+    graphId: 'knowledge-graph',
   },
 ]
 

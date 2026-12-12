@@ -1,8 +1,31 @@
-import experience, { certifications, education, type Role } from '@/data/experience'
+import experience, { certifications, education, type Highlight, type Role } from '@/data/experience'
 import GraphLink from '@/components/graph/GraphLink'
 import type { Graph } from '@/components/graph/types'
 
 const span = (r: Role) => `${r.start} – ${r.end ?? 'Present'}`
+
+function Highlights({ items, compact = false }: { items: Highlight[]; compact?: boolean }) {
+  if (!items.length) return null
+  return (
+    <ul className="mt-2 list-disc space-y-1.5 pl-5 text-gray-700 marker:text-gray-400 dark:text-gray-300">
+      {items.map((h) => (
+        <li key={h.text} data-nodes={h.nodes.join(' ')} className="rounded-sm">
+          {compact
+            ? h.short.split(/((?:\$|\b)\d[\d,]*[M%]?\+?)/g).map((part, i) =>
+                i % 2 && !/^20\d\d$/.test(part) ? (
+                  <strong key={i} className="font-semibold text-gray-900 dark:text-gray-100">
+                    {part}
+                  </strong>
+                ) : (
+                  part
+                )
+              )
+            : h.text}
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 // Work history from data/experience.ts, one block per company with its roles beneath.
 // Tools come from the graph's `uses` edges for each company, so they are maintained in one place.
@@ -22,6 +45,7 @@ export default function Experience({ graph }: { graph: Graph | null }) {
       <ol className="relative space-y-10 border-l border-gray-200 pl-6 dark:border-gray-800">
         {experience.map((job) => {
           const tools = toolsOf(job.graphIds)
+          const more = job.roles.flatMap((role) => role.highlights.filter((h) => !h.featured))
           const current = job.roles.some((r) => !r.end)
           const first = job.roles[job.roles.length - 1]
           const last = job.roles[0]
@@ -60,19 +84,19 @@ export default function Experience({ graph }: { graph: Graph | null }) {
                         </span>
                       )}
                     </h4>
-                    {role.highlights.length > 0 && (
-                      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-gray-700 marker:text-gray-400 dark:text-gray-300">
-                        {role.highlights.map((h) => (
-                          <li key={h.text} data-nodes={h.nodes.join(' ')} className="rounded-sm">
-                            {h.text}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                    <Highlights items={role.highlights.filter((h) => h.featured)} compact />
                   </div>
                 ))}
               </div>
 
+              {more.length > 0 && (
+                <details className="mt-3">
+                  <summary className="cursor-pointer text-sm font-medium text-primary-500 hover:underline">
+                    More at {job.company}
+                  </summary>
+                  <Highlights items={more} />
+                </details>
+              )}
               <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
                 {tools.map((id) => (
                   <GraphLink

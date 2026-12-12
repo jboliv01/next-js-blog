@@ -12,6 +12,7 @@
 export type Highlight = {
   text: string
   short: string // one line for the graph card
+  featured?: boolean // show this highlight in the compact company timeline
   nodes: string[] // graph node ids this bullet is evidence for
 }
 
@@ -41,7 +42,8 @@ const experience: ExperienceEntry[] = [
         highlights: [
           {
             text: 'Own the release process across development, UAT and production for an enterprise Snowflake warehouse with 3,800+ dbt models, coordinating 95 production deployments in 2026 with CI and dbt Cloud deployment jobs.',
-            short: 'Own releases for 3,800+ dbt models: 95 production deployments in 2026',
+            featured: true,
+            short: 'Coordinated 95 production deployments in 2026 across 3,800+ dbt models.',
             nodes: ['dbt', 'snowflake', 'ci-cd', 'data-warehousing', 'analytics-engineering'],
           },
           {
@@ -58,7 +60,9 @@ const experience: ExperienceEntry[] = [
           },
           {
             text: 'Led QA validation for moving a daily slot machine feed used in executive reporting and revenue audits from SFTP, SSIS and SQL Server to S3 and Snowflake, running both pipelines in parallel to within 1% variance before cutover.',
-            short: "Validated a slot machine feed's move to S3 and Snowflake within 1% variance",
+            featured: true,
+            short:
+              'Verified that the new slot machine feed matched the old one within 1% before switching to Snowflake.',
             nodes: ['aws', 'snowflake', 'data-quality', 'sql', 'data-migration'],
           },
           {
@@ -79,7 +83,9 @@ const experience: ExperienceEntry[] = [
           },
           {
             text: 'Used Python to extract custom T-SQL from 120 MicroStrategy reports and OLAP cubes and converted it to Snowflake SQL during a warehouse migration, preserving property-level marketing reporting.',
-            short: "Moved 120 MicroStrategy reports' T-SQL to Snowflake SQL with Python",
+            featured: true,
+            short:
+              'Used Python to migrate SQL from 120 MicroStrategy reports and cubes to Snowflake.',
             nodes: [
               'python',
               'microstrategy',
@@ -111,7 +117,8 @@ const experience: ExperienceEntry[] = [
         highlights: [
           {
             text: 'Refactored the Cloud FinOps reporting pipeline to an Azure-native design using Cost Management exports, Azure Data Factory, SQL Server and Power BI, standardizing cloud cost ingestion and reducing maintenance.',
-            short: 'Rebuilt cloud cost reporting on Azure Data Factory and Power BI',
+            featured: true,
+            short: 'Rebuilt cloud cost reporting with Azure Data Factory and Power BI.',
             nodes: [
               'cloud-finops',
               'azure-data-factory',
@@ -123,7 +130,9 @@ const experience: ExperienceEntry[] = [
           },
           {
             text: 'Led the migration of BI reporting from Domo to Power BI, introducing Git, Azure DevOps CI/CD pipelines and documentation standards for BI assets.',
-            short: 'Led the Domo to Power BI migration, adding Git and CI/CD',
+            featured: true,
+            short:
+              'Led the move from Domo to Power BI and introduced Git and CI/CD for BI reports.',
             nodes: [
               'domo',
               'power-bi',
@@ -148,7 +157,8 @@ const experience: ExperienceEntry[] = [
         highlights: [
           {
             text: 'Built an end-to-end Azure cloud cost reporting pipeline covering $1M+ in annual spend across global markets: Python batch ingestion on Azure DevOps pipelines, SQL Server for storage, and Domo for reporting.',
-            short: 'Built a cloud cost pipeline covering $1M+ in annual spend',
+            featured: true,
+            short: 'Built a pipeline to track $1M+ in annual cloud spending across global markets.',
             nodes: ['cloud-finops', 'python', 'azure-devops', 'sql-server', 'domo'],
           },
           {
@@ -172,12 +182,14 @@ const experience: ExperienceEntry[] = [
         highlights: [
           {
             text: 'Built a network operations center scorecard tracking help desk ticket response and resolution times, giving leadership the trend data they used to improve both.',
-            short: 'Built a help desk scorecard for the network operations center',
+            featured: true,
+            short: 'Built a scorecard to track help desk response and resolution times.',
             nodes: ['data-visualization', 'business-intelligence'],
           },
           {
             text: 'Developed a multi-source Power BI dashboard using SQL and Power Automate to track an infrastructure upgrade across 3,800+ restaurants.',
-            short: 'Tracked an upgrade across 3,800+ restaurants in Power BI',
+            featured: true,
+            short: 'Tracked an infrastructure upgrade across 3,800+ restaurants in Power BI.',
             nodes: [
               'power-bi',
               'sql',

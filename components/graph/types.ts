@@ -130,7 +130,7 @@ export const HERO_INNER_CLASS =
 // transform-none at xl: a transform would make the canvas a stacking context and trap its
 // search box under the panel.
 export const HERO_CANVAS_CLASS =
-  'relative left-1/2 h-[55vh] min-h-[360px] w-screen -translate-x-1/2 xl:absolute xl:inset-0 xl:h-auto xl:min-h-0 xl:w-auto xl:transform-none xl:border-y-0'
+  'relative left-1/2 h-[45svh] min-h-[320px] w-screen -translate-x-1/2 xl:absolute xl:inset-0 xl:h-auto xl:min-h-0 xl:w-auto xl:transform-none'
 
 // Domain colors are CSS variables (--kg-work, --kg-craft, --kg-life, --kg-halo) set for the
 // whole page from the active color scheme: see colorSchemes.js and tailwind.config.js.

@@ -12,20 +12,35 @@ export const INTRO_NAME_ID = 'intro-name'
 
 export default function HeaderWordmark() {
   const onHome = usePathname() === '/'
-  const [introVisible, setIntroVisible] = useState(onHome)
+  const [introVisible, setIntroVisible] = useState(true)
 
   useEffect(() => {
-    if (!onHome) return setIntroVisible(false)
-    const heading = document.getElementById(INTRO_NAME_ID)
-    if (!heading) return setIntroVisible(false)
+    if (!onHome) return setIntroVisible(true)
+    const graph = document.getElementById('graph')
+    if (!graph) return
     const header = document.querySelector('header')
     // Treat the strip under the sticky header as off-screen.
     const top = header ? Math.round(header.getBoundingClientRect().height) : 0
-    const io = new IntersectionObserver(([entry]) => setIntroVisible(entry.isIntersecting), {
-      rootMargin: `-${top}px 0px 0px 0px`,
-    })
-    io.observe(heading)
-    return () => io.disconnect()
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.target.isConnected) setIntroVisible(entry.isIntersecting)
+      },
+      { rootMargin: `-${top}px 0px 0px 0px` }
+    )
+    // Suspense swaps the placeholder intro for a new heading when the graph loads.
+    // Watch only the section's direct children, not the moving nodes in the SVG.
+    const observeHeading = () => {
+      io.disconnect()
+      const heading = document.getElementById(INTRO_NAME_ID)
+      if (heading) io.observe(heading)
+    }
+    const swaps = new MutationObserver(observeHeading)
+    swaps.observe(graph, { childList: true })
+    observeHeading()
+    return () => {
+      swaps.disconnect()
+      io.disconnect()
+    }
   }, [onHome])
 
   const hidden = onHome && introVisible

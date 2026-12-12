@@ -28,6 +28,10 @@ export function showInExperience(company: string, node?: string): boolean {
   const hits = node
     ? [...block.querySelectorAll<HTMLElement>(`[data-nodes~="${CSS.escape(node)}"]`)]
     : []
+  for (const hit of hits) {
+    const details = hit.closest('details')
+    if (details) details.open = true
+  }
   // `auto` follows the CSS scroll-behavior, which honours reduced motion.
   ;(hits[0] ?? block).scrollIntoView({ behavior: 'auto', block: hits[0] ? 'center' : 'start' })
   for (const el of hits) {

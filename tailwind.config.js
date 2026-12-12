@@ -118,8 +118,8 @@ module.exports = {
     require('@tailwindcss/typography'),
     // The scheme's per-mode colors as CSS variables: the accent ramp, button text, and the
     // knowledge graph's colors (see components/graph/types.ts). The halo behind node labels
-    // matches the canvas: gray-50 in light, gray-900 in dark.
-    plugin(({ addBase }) => {
+    // matches the page background beneath the transparent graph.
+    plugin(({ addBase, theme }) => {
       const vars = (mode, ramp, halo) => {
         const g = scheme.graph[mode]
         const out = {
@@ -136,8 +136,8 @@ module.exports = {
         return out
       }
       addBase({
-        ':root': vars('light', scheme.primary, scheme.gray[50]),
-        '.dark': vars('dark', scheme.primaryDark ?? scheme.primary, scheme.gray[900]),
+        ':root': vars('light', scheme.primary, theme('colors.white')),
+        '.dark': vars('dark', scheme.primaryDark ?? scheme.primary, theme('colors.gray.950')),
       })
     }),
   ],

@@ -28,7 +28,11 @@ export default function GraphLink({ node, path, className, children }: Props) {
         if (!detail.handled) return
         e.preventDefault()
         // `auto` follows the CSS scroll-behavior, which honours reduced motion.
-        document.getElementById('graph')?.scrollIntoView({ behavior: 'auto', block: 'start' })
+        const target =
+          window.innerWidth < 1280
+            ? document.querySelector('[data-tours]')
+            : document.getElementById('graph')
+        target?.scrollIntoView({ behavior: 'auto', block: 'start' })
       }}
     >
       {children}

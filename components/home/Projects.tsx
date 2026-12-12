@@ -12,7 +12,7 @@ export default function Projects({ graph }: { graph: Graph | null }) {
       .map((l) => l.target)
 
   return (
-    <div className="grid gap-6 md:grid-cols-2">
+    <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
       {projectsData.map((project) => (
         <Card
           key={project.title}
@@ -22,15 +22,17 @@ export default function Projects({ graph }: { graph: Graph | null }) {
           links={project.links}
         >
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            {toolsOf(project.graphId).map((id) => (
-              <GraphLink
-                key={id}
-                node={id}
-                className="rounded-full border border-gray-200 px-2.5 py-0.5 text-gray-700 hover:border-primary-500 hover:text-primary-600 dark:border-gray-700 dark:text-gray-300 dark:hover:text-primary-400"
-              >
-                {label.get(id)}
-              </GraphLink>
-            ))}
+            {toolsOf(project.graphId)
+              .slice(0, 4)
+              .map((id) => (
+                <GraphLink
+                  key={id}
+                  node={id}
+                  className="rounded-full border border-gray-200 px-2.5 py-0.5 text-gray-700 hover:border-primary-500 hover:text-primary-600 dark:border-gray-700 dark:text-gray-300 dark:hover:text-primary-400"
+                >
+                  {label.get(id)}
+                </GraphLink>
+              ))}
             {project.graphId && (
               <GraphLink
                 node={project.graphId}

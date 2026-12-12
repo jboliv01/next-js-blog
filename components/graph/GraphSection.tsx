@@ -26,9 +26,7 @@ export default function GraphSection({ graph, intro }: { graph: Graph | null; in
           <div className={HERO_ROOT_CLASS}>
             <div className={HERO_INNER_CLASS}>
               {intro && <div className="relative z-10 xl:col-start-1 xl:row-start-1">{intro}</div>}
-              <div
-                className={`border-y border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900 ${HERO_CANVAS_CLASS}`}
-              />
+              <div className={HERO_CANVAS_CLASS} />
             </div>
           </div>
         }

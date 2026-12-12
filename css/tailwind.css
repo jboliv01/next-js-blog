@@ -34,6 +34,17 @@ input:-webkit-autofill:focus {
   overflow: auto hidden;
 }
 
+/* Fade clipped nodes into the page without fading the graph controls. */
+.graph-canvas {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black 2rem,
+    black calc(100% - 2rem),
+    transparent
+  );
+}
+
 /* One-page site: anchor targets clear the sticky header, and smooth scrolling (set on <html>)
    is turned off for visitors who ask for reduced motion. */
 section[id] {
