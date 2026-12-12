@@ -1727,6 +1727,12 @@ function PathView({
         {hops.map((h, i) => {
           const n = byId.get(h.id)!
           const note = h.note
+          const tools =
+            route?.id === 'career' && n.current
+              ? (adjacency.get(n.id) ?? [])
+                  .filter((link) => link.source === n.id && link.rel === 'uses')
+                  .map((link) => link.targetNode)
+              : []
           return (
             <li key={`${h.id}-${i}`} className="relative pb-4 pl-6 last:pb-0">
               {i < hops.length - 1 && (
@@ -1759,6 +1765,24 @@ function PathView({
               </div>
               {note && (
                 <p className="mt-1 text-sm leading-snug text-gray-600 dark:text-gray-400">{note}</p>
+              )}
+              {tools.length > 0 && (
+                <ul
+                  aria-label={`Tools I use at ${n.label}`}
+                  className="mt-2 flex flex-wrap gap-1.5"
+                >
+                  {tools.map((tool) => (
+                    <li key={tool.id}>
+                      <button
+                        type="button"
+                        onClick={() => onPick(tool.id)}
+                        className="rounded-full border border-gray-300 px-2 py-1 text-xs font-medium text-gray-700 hover:border-primary-500 hover:bg-primary-500/10 dark:border-gray-600 dark:text-gray-200"
+                      >
+                        {tool.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               )}
             </li>
           )

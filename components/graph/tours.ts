@@ -20,11 +20,11 @@ export const ROUTES: Route[] = [
     stops: ['kfc', 'power-bi', 'yum-brands', 'ci-cd', 'dbt', 'churchill-downs'],
     detail: experience,
     notes: {
-      kfc: 'I started as an intern. As a site reliability engineer, I built a Power BI dashboard to track upgrades at 3,800+ restaurants.',
+      kfc: 'I started in operations, building a Power BI dashboard to track upgrades at 3,800+ restaurants.',
       'yum-brands':
-        'I moved from dashboards to the pipeline behind them, tracking $1M+ in annual cloud spending. Later I led the move to Power BI and introduced CI/CD.',
+        'I built a pipeline to track $1M+ in annual cloud costs, then led the move to Power BI and introduced CI/CD.',
       'churchill-downs':
-        'Today I manage warehouse releases. I also trace reporting errors back to their source, like bookings counted twice after a system change.',
+        'Today I manage warehouse releases and trace reporting errors back to their source.',
     },
   },
   {
