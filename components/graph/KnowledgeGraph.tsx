@@ -1142,7 +1142,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
             {/* A soft patch of the canvas color, so the text stays readable over the map */}
             <div
               aria-hidden
-              className="absolute -inset-8 -z-10 hidden rounded-[3rem] bg-gray-50/80 blur-2xl dark:bg-gray-900/80 xl:block"
+              className="absolute -inset-8 -z-10 hidden rounded-[3rem] bg-white/80 blur-2xl dark:bg-gray-950/80 xl:block"
             />
             {intro}
           </div>
@@ -1163,14 +1163,14 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
         {/* Canvas: a full-width band in the stacked layout, the whole hero on wide screens */}
         <div
           ref={containerRef}
-          className={`pointer-events-auto order-3 scroll-mt-20 overflow-hidden border-y border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900 xl:order-none ${HERO_CANVAS_CLASS}`}
+          className={`pointer-events-auto order-3 scroll-mt-20 overflow-hidden xl:order-none ${HERO_CANVAS_CLASS}`}
           onWheel={onCanvasWheel}
         >
           <svg
             ref={svgRef}
             width={size.w}
             height={size.h}
-            className={`block h-full w-full touch-pan-y select-none ${
+            className={`graph-canvas block h-full w-full touch-pan-y select-none ${
               pickingFrom ? 'cursor-crosshair' : ''
             }`}
             role="img"
@@ -1389,7 +1389,7 @@ export default function KnowledgeGraph({ graph, intro }: { graph: Graph; intro?:
         >
           <div
             aria-hidden
-            className="absolute -inset-y-6 -right-8 left-0 -z-10 hidden bg-gray-50/80 blur-2xl dark:bg-gray-900/80 xl:block"
+            className="absolute -inset-y-6 -right-8 left-0 -z-10 hidden bg-white/80 blur-2xl dark:bg-gray-950/80 xl:block"
           />
           {/* The tours, as tabs at the top of the panel they change. Clicking the active one
               returns to the whole map. */}

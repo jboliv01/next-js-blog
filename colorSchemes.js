@@ -5,9 +5,8 @@
 //   primary - the accent for links and buttons. 500 is the link and button color and must
 //             reach 4.5:1 against the page (button text, links); 400 is the link color in
 //             dark mode. `primaryDark` (optional) replaces the whole ramp in dark mode.
-//   graph   - the knowledge graph's three colors (work, craft, life), per mode. Each trio
-//             was checked for colorblind separation and contrast against the scheme's
-//             gray-50 (light) and gray-900 (dark), which are the graph's backgrounds.
+//   graph   - the knowledge graph's three colors (work, craft, life), per mode.
+//             The graph shares the page background (white in light mode, gray-950 in dark).
 //             An optional `<domain>Ring` outlines that domain's nodes (for hollow nodes).
 // and optionally:
 //   white, black - what `bg-white` / `text-black` and friends mean (default pure white/black)
@@ -153,8 +152,8 @@ schemes.duo = {
   },
   onPrimary: { light: CREAM, dark: TEAL },
   graph: {
-    light: { work: TEAL, craft: mix(CREAM, TEAL, 0.6), life: duoGray[50], lifeRing: TEAL },
-    dark: { work: CREAM, craft: mix(CREAM, TEAL, 0.42), life: duoGray[900], lifeRing: CREAM },
+    light: { work: TEAL, craft: mix(CREAM, TEAL, 0.6), life: CREAM, lifeRing: TEAL },
+    dark: { work: CREAM, craft: mix(CREAM, TEAL, 0.42), life: TEAL, lifeRing: CREAM },
   },
 }
 
